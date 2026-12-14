@@ -1,4 +1,5 @@
 import { Component, input } from '@angular/core';
+import { APP_ENVIRONMENT } from '../core/firebase.client';
 
 @Component({
   selector: 'app-brand-mark',
@@ -23,6 +24,9 @@ import { Component, input } from '@angular/core';
       @if (showLabel()) {
         <span class="pg-brand-text">PESCECANE</span>
       }
+      @if (isDevEnv) {
+        <span class="pg-badge pg-badge-warning">DEV</span>
+      }
     </span>
   `,
   styles: [
@@ -43,4 +47,5 @@ import { Component, input } from '@angular/core';
 export class BrandMarkComponent {
   readonly size = input<number>(24);
   readonly showLabel = input<boolean>(true);
+  readonly isDevEnv = APP_ENVIRONMENT.isDevEnv;
 }

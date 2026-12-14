@@ -8,6 +8,7 @@ import {
 } from '@ionic/angular';
 import { Timestamp } from 'firebase/firestore';
 import { computeChampionshipLeaderboard } from '../../core/engines/championship.engine';
+import { APP_ENVIRONMENT } from '../../core/firebase.client';
 import { ChampionshipLedgerDoc } from '../../core/models/firestore.models';
 import { AuthStore } from '../../core/services/auth.store';
 import { ConfigStore } from '../../core/services/config.store';
@@ -44,9 +45,11 @@ import { BrandMarkComponent } from '../../shared/brand-mark.component';
                 Questa sezione è completamente nascosta a giocatori e Master finché non accendi il Feature Flag in Dev Console.
               </div>
             </div>
-            <button class="pg-btn pg-btn-sm" (click)="seedDemoLedger()">
-              Genera Dati Demo Campionato
-            </button>
+            @if (isDevEnv) {
+              <button class="pg-btn pg-btn-sm" (click)="seedDemoLedger()">
+                Genera Dati Demo Campionato
+              </button>
+            }
           </div>
         }
 
@@ -243,6 +246,7 @@ import { BrandMarkComponent } from '../../shared/brand-mark.component';
   `,
 })
 export class CampionatoPage {
+  readonly isDevEnv = APP_ENVIRONMENT.isDevEnv;
   readonly auth = inject(AuthStore);
   readonly config = inject(ConfigStore);
   readonly venuesUsers = inject(VenuesUsersService);

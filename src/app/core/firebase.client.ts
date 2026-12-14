@@ -1,13 +1,20 @@
 import { FirebaseApp, getApp, getApps, initializeApp } from 'firebase/app';
 import { Auth, getAuth } from 'firebase/auth';
 import {
+  CollectionReference,
+  DocumentReference,
   Firestore,
+  collection,
+  doc,
   getFirestore,
   initializeFirestore,
   memoryLocalCache,
   persistentLocalCache,
   persistentMultipleTabManager,
 } from 'firebase/firestore';
+import { environment } from '../../environments/environment';
+
+export const APP_ENVIRONMENT = environment;
 
 export const FIREBASE_WEB_CONFIG = {
   apiKey: 'AIzaSyDhfDli2fz0U9ZL6hIVEdgJ8hApu9FrgzI',
@@ -61,4 +68,28 @@ export function getFirebaseDb(): Firestore {
     }
   }
   return cachedDb;
+}
+
+/**
+ * Environment-isolated Firestore document helper:
+ * routes to /environments/{dev|prod}/{path}/{...pathSegments}
+ */
+export function envDoc(
+  db: Firestore,
+  path: string,
+  ...pathSegments: string[]
+): DocumentReference {
+  return doc(db, 'environments', environment.firestoreEnv, path, ...pathSegments);
+}
+
+/**
+ * Environment-isolated Firestore collection helper:
+ * routes to /environments/{dev|prod}/{path}/{...pathSegments}
+ */
+export function envCollection(
+  db: Firestore,
+  path: string,
+  ...pathSegments: string[]
+): CollectionReference {
+  return collection(db, 'environments', environment.firestoreEnv, path, ...pathSegments);
 }

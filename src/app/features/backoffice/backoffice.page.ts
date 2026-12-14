@@ -10,6 +10,7 @@ import {
   IonToolbar,
 } from '@ionic/angular';
 import { Timestamp } from 'firebase/firestore';
+import { APP_ENVIRONMENT } from '../../core/firebase.client';
 import {
   BanCardStatus,
   CommanderRulesConfigDoc,
@@ -65,6 +66,23 @@ type BackofficeTab = 'regia' | 'evento' | 'regole' | 'dev';
 
     <ion-content>
       <div class="pg-container pg-stack">
+        @if (appEnv.isDevEnv) {
+          <div class="pg-card pg-row-between" style="border-color: var(--pg-warning)">
+            <div>
+              <span class="pg-badge pg-badge-warning">AMBIENTE DEV / SANDBOX</span>
+              <span class="pg-muted" style="margin-left: 8px">
+                Database isolato (environments/dev) — Nessun impatto su PROD.
+              </span>
+            </div>
+            <span class="pg-mono" style="font-size: 11px">{{ appEnv.hostingUrl }}</span>
+          </div>
+        } @else {
+          <div class="pg-row-between" style="padding: 2px 4px">
+            <span class="pg-badge pg-badge-success">AMBIENTE PROD · PULITO</span>
+            <span class="pg-mono pg-muted" style="font-size: 11px">environments/prod</span>
+          </div>
+        }
+
         @if (statusMsg()) {
           <div class="pg-card-accent pg-row-between">
             <span>{{ statusMsg() }}</span>
@@ -780,6 +798,28 @@ type BackofficeTab = 'regia' | 'evento' | 'regole' | 'dev';
                 <ion-icon name="flash-outline" /> Inizializza / Ripristina Seed Base Firestore
               </button>
 
+              @if (appEnv.isDevEnv) {
+                @if (eventsStore.activeEvent(); as activeEv) {
+                  <div class="pg-card-raised pg-stack" style="border-color: var(--pg-warning)">
+                    <span class="pg-label" style="color: var(--pg-warning)">Strumenti Test Sandbox (Solo DEV)</span>
+                    <div class="pg-row" style="flex-wrap: wrap">
+                      <button
+                        class="pg-btn pg-btn-sm"
+                        (click)="runAction(() => seedDevPlayers(activeEv!.id))"
+                      >
+                        + Simula 17 Giocatori (Check-in)
+                      </button>
+                      <button
+                        class="pg-btn pg-btn-sm pg-btn-danger"
+                        (click)="runAction(() => resetDevEvent(activeEv!.id))"
+                      >
+                        Reset Evento DEV
+                      </button>
+                    </div>
+                  </div>
+                }
+              }
+
               <div class="pg-divider"></div>
 
               <div class="pg-row-between">
@@ -1045,6 +1085,7 @@ type BackofficeTab = 'regia' | 'evento' | 'regole' | 'dev';
   `,
 })
 export class BackofficePage {
+  readonly appEnv = APP_ENVIRONMENT;
   readonly auth = inject(AuthStore);
   readonly config = inject(ConfigStore);
   readonly banlist = inject(BanlistStore);
@@ -1392,6 +1433,16 @@ export class BackofficePage {
       );
       this.statusMsg.set(msg);
     });
+  }
+
+  async seedDevPlayers(eventId: string): Promise<void> {
+    const msg = await this.seeder.seedDevTestPlayers(eventId, 17);
+    this.statusMsg.set(msg);
+  }
+
+  async resetDevEvent(eventId: string): Promise<void> {
+    const msg = await this.seeder.resetDevEventProgress(eventId);
+    this.statusMsg.set(msg);
   }
 
   async toggleFlag(

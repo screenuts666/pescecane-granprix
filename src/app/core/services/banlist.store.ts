@@ -1,15 +1,13 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import {
   Timestamp,
-  collection,
   deleteDoc,
-  doc,
   onSnapshot,
   serverTimestamp,
   setDoc,
   writeBatch,
 } from 'firebase/firestore';
-import { getFirebaseDb } from '../firebase.client';
+import { envCollection, envDoc, getFirebaseDb } from '../firebase.client';
 import { BanCardStatus, BanlistCardDoc } from '../models/firestore.models';
 import { buildInitialBanlistCards, slugifyCardKey } from '../seeds/initial-seed.data';
 import { ScryfallCardSummary, ScryfallService } from './scryfall.service';
@@ -56,7 +54,7 @@ export class BanlistStore {
 
   constructor() {
     onSnapshot(
-      collection(this.db, 'banlist_cards'),
+      envCollection(this.db, 'banlist_cards'),
       (snap) => {
         if (snap.empty) {
           this.cards.set(buildInitialBanlistCards());
@@ -262,7 +260,7 @@ export class BanlistStore {
         const chunk = ops.slice(i, i + 400);
         const batch = writeBatch(this.db);
         for (const op of chunk) {
-          const ref = doc(this.db, 'banlist_cards', op.oracleId);
+          const ref = envDoc(this.db, 'banlist_cards', op.oracleId);
           if (op.type === 'delete') {
             batch.delete(ref);
           } else if (op.data) {
@@ -300,13 +298,13 @@ export class BanlistStore {
       updatedAt: now,
       updatedBy: updatedByUid,
     };
-    await setDoc(doc(this.db, 'banlist_cards', id), {
+    await setDoc(envDoc(this.db, 'banlist_cards', id), {
       ...docData,
       updatedAt: serverTimestamp(),
     });
   }
 
   async removeCard(oracleId: string): Promise<void> {
-    await deleteDoc(doc(this.db, 'banlist_cards', oracleId));
+    await deleteDoc(envDoc(this.db, 'banlist_cards', oracleId));
   }
 }

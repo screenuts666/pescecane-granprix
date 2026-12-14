@@ -1,7 +1,10 @@
 # SPEC.md — Pescecane Grand Prix & Circuito Commander / Limited PWA
 
-> **Stato documento**: Unica fonte di verità tecnica e architetturale (Fase 1).
-> **Progetto Firebase**: `pescecane-granprix` (`https://pescecane-granprix.web.app`)
+> **Stato documento**: Unica fonte di verità tecnica e architetturale.
+> **Progetto Firebase**: `pescecane-granprix`
+> **Ambienti Live**:
+> - **PROD (Pulito)**: `https://pescecane-granprix.web.app` (namespace Firestore `/environments/prod/...`)
+> - **DEV (Test Sandbox)**: `https://pescecane-granprix-dev.web.app` + `localhost:4200` (namespace Firestore `/environments/dev/...`)
 > **Repository**: `https://github.com/screenuts666/pescecane-granprix.git`
 
 ---
@@ -24,8 +27,16 @@
 | **PWA & Offline** | `@angular/pwa` + Firestore Cache | Service Worker per installazione su iOS/Android/Desktop; `persistentLocalCache` di Firestore per resilienza al tavolo in caso di rete debole nei locali. |
 | **Authentication** | Firebase Auth | Provider **Google (Gmail)** ed **Email/Password**. Campo profilo opzionale `wizardsCompanionId` (email/nickname EventLink per incrocio/export manuale; nessun OAuth Wizards). |
 | **Database** | Cloud Firestore | Architettura documentale real-time con Security Rules rigorose RBAC e isolamento DB dei moduli nascosti da Feature Flag. |
-| **Hosting** | Firebase Hosting | Deploy iniziale su `pescecane-granprix.web.app` con rewrite SPA verso `index.html`. |
+| **Hosting** | Firebase Hosting Multi-Site | Due target isolati: **PROD** (`pescecane-granprix.web.app` da `dist/pescecane-gp-prod/browser`) e **DEV** (`pescecane-granprix-dev.web.app` da `dist/pescecane-gp-dev/browser`) con rewrite SPA verso `index.html`. |
 | **API Esterne** | Scryfall REST API (`api.scryfall.com`) | Solo chiamate pubbliche client-side (header `Accept: application/json`, debounce/rate-limit >= 100ms) per autocomplete Comandanti, `color_identity`, artwork crop e **Sync 1-Click** di `banned:commander` e `is:gamechanger`. |
+
+### 2.1 Strategia Dual-Environment: DEV Sandbox vs PROD Pulito
+- **Auth condivisa, Dati 100% separati**: entrambi gli ambienti utilizzano Firebase Authentication sul progetto `pescecane-granprix` (Gmail Auth attiva nativamente su entrambi i domini `*.web.app`), ma ogni documento e collection Firestore è isolato sotto `/environments/{env}/...` (`env = 'dev' | 'prod'`) tramite gli helper `envDoc` / `envCollection` e protetto in `firestore.rules`.
+- **DEV (`pescecane-granprix-dev.web.app` + `ng serve` locale)**: mostra il badge ad alto contrasto `DEV SANDBOX`, imposta il titolo `[DEV]` e abilita in Backoffice / Campionato gli strumenti rapidi di test (generazione 17 giocatori con check-in, reset evento di test, generazione dati demo Campionato).
+- **PROD (`pescecane-granprix.web.app`)**: zero badge di test e zero generatori di dati finti; database pulito dedicato esclusivamente ai tornei reali.
+- **Comandi CLI**:
+  - `npm run build:dev` / `npm run build:prod`
+  - `npm run deploy:dev` / `npm run deploy:prod` / `npm run deploy:rules` / `npm run deploy:all`
 
 > **Nota sulla sicurezza delle chiavi**: la `apiKey` del Web SDK Firebase è un identificativo pubblico lato client protetto da Firebase Authentication e dalle Cloud Firestore Security Rules. Nessun file di service account (`*adminsdk*.json`, `*service-account*.json`) o chiave privata deve mai essere committato nel repository.
 
@@ -48,7 +59,7 @@
 
 ## 4. Data Model Cloud Firestore
 
-Tutte le interfacce seguenti definiscono lo schema canonico dei documenti su Firestore.
+Tutte le collection applicative vivono sotto il prefisso ambiente **`/environments/{env}/...`** (dove `env` è `'dev'` oppure `'prod'`), così il database di test e quello di produzione restano fisicamente separati pur condividendo lo stesso progetto Firebase Auth. Tutte le interfacce seguenti definiscono lo schema canonico dei documenti.
 
 ### 4.1 Configurazioni Globali (`config/*`)
 
@@ -528,192 +539,209 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    function isSignedIn() {
-      return request.auth != null;
-    }
+    match /environments/{env} {
+      function validEnv() {
+        return env in ['dev', 'prod'];
+      }
 
-    function userPath(uid) {
-      return /databases/$(database)/documents/users/$(uid);
-    }
+      function isSignedIn() {
+        return request.auth != null;
+      }
 
-    function hasUserDoc() {
-      return isSignedIn() && exists(userPath(request.auth.uid));
-    }
+      function userPath(uid) {
+        return /databases/$(database)/documents/environments/$(env)/users/$(uid);
+      }
 
-    function userDoc() {
-      return get(userPath(request.auth.uid)).data;
-    }
+      function hasUserDoc() {
+        return isSignedIn() && exists(userPath(request.auth.uid));
+      }
 
-    function isBootstrapSupermaster() {
-      return isSignedIn()
-        && request.auth.token.email == 'giradischi666@gmail.com'
-        && request.auth.token.email_verified == true;
-    }
+      function userDoc() {
+        return get(userPath(request.auth.uid)).data;
+      }
 
-    function isSupermaster() {
-      return isBootstrapSupermaster()
-        || (hasUserDoc() && userDoc().role == 'supermaster_dev');
-    }
+      function isBootstrapSupermaster() {
+        return isSignedIn()
+          && request.auth.token.email == 'giradischi666@gmail.com'
+          && request.auth.token.email_verified == true;
+      }
 
-    function isGlobalMaster() {
-      return isSupermaster()
-        || (hasUserDoc() && userDoc().role == 'master' && userDoc().isGlobalMaster == true);
-    }
-
-    function canManageVenue(venueId) {
-      return isGlobalMaster()
-        || (hasUserDoc()
-            && userDoc().role == 'master'
-            && venueId in userDoc().managedVenueIds);
-    }
-
-    function eventDoc(eventId) {
-      return get(/databases/$(database)/documents/events/$(eventId)).data;
-    }
-
-    function canManageEvent(eventId) {
-      return isGlobalMaster()
-        || canManageVenue(eventDoc(eventId).venueId);
-    }
-
-    function annualChampionshipVisible() {
-      return get(/databases/$(database)/documents/config/app).data.annualChampionshipEnabled == true;
-    }
-
-    // --- USERS ---
-    match /users/{uid} {
-      allow read: if isSignedIn() && (request.auth.uid == uid || isGlobalMaster() || isSupermaster() || hasUserDoc());
-
-      allow create: if isSignedIn()
-        && request.auth.uid == uid
-        && (
+      function isSupermaster() {
+        return validEnv() && (
           isBootstrapSupermaster()
-          || (
-            request.resource.data.role == 'player'
-            && request.resource.data.isGlobalMaster == false
-            && request.resource.data.managedVenueIds.size() == 0
-          )
+          || (hasUserDoc() && userDoc().role == 'supermaster_dev')
         );
+      }
 
-      allow update: if isSupermaster()
-        || (
-          isSignedIn()
+      function isGlobalMaster() {
+        return validEnv() && (
+          isSupermaster()
+          || (hasUserDoc() && userDoc().role == 'master' && userDoc().isGlobalMaster == true)
+        );
+      }
+
+      function canManageVenue(venueId) {
+        return isGlobalMaster()
+          || (validEnv()
+              && hasUserDoc()
+              && userDoc().role == 'master'
+              && venueId in userDoc().managedVenueIds);
+      }
+
+      function eventDoc(eventId) {
+        return get(/databases/$(database)/documents/environments/$(env)/events/$(eventId)).data;
+      }
+
+      function canManageEvent(eventId) {
+        return isGlobalMaster()
+          || canManageVenue(eventDoc(eventId).venueId);
+      }
+
+      function annualChampionshipVisible() {
+        return exists(/databases/$(database)/documents/environments/$(env)/config/app)
+          && get(/databases/$(database)/documents/environments/$(env)/config/app).data.annualChampionshipEnabled == true;
+      }
+
+      // --- USERS ---
+      match /users/{uid} {
+        allow read: if validEnv() && isSignedIn()
+          && (request.auth.uid == uid || isGlobalMaster() || isSupermaster() || hasUserDoc());
+
+        allow create: if validEnv() && isSignedIn()
           && request.auth.uid == uid
-          && request.resource.data.role == resource.data.role
-          && request.resource.data.isGlobalMaster == resource.data.isGlobalMaster
-          && request.resource.data.managedVenueIds == resource.data.managedVenueIds
-        );
+          && (
+            isBootstrapSupermaster()
+            || (
+              request.resource.data.role == 'player'
+              && request.resource.data.isGlobalMaster == false
+              && request.resource.data.managedVenueIds.size() == 0
+            )
+          );
 
-      allow delete: if isSupermaster();
-    }
-
-    // --- GLOBAL CONFIG ---
-    match /config/app {
-      allow read: if true;
-      allow write: if isSupermaster();
-    }
-
-    match /config/theme {
-      allow read: if true;
-      allow write: if isSupermaster();
-    }
-
-    match /config/scoring {
-      allow read: if true;
-      allow write: if isSupermaster();
-    }
-
-    match /config/rules_commander {
-      allow read: if true;
-      allow write: if isGlobalMaster();
-    }
-
-    // --- BANLIST ---
-    match /banlist_cards/{oracleId} {
-      allow read: if true;
-      allow write: if isGlobalMaster();
-    }
-
-    // --- VENUES ---
-    match /venues/{venueId} {
-      allow read: if true;
-      allow write: if isSupermaster();
-    }
-
-    // --- SEASONS & CHAMPIONSHIP LEDGER (Isolato se flag spento) ---
-    match /seasons/{seasonId} {
-      allow read: if isSupermaster() || annualChampionshipVisible();
-      allow write: if isSupermaster();
-    }
-
-    match /championship_ledger/{ledgerId} {
-      allow read: if isSupermaster() || annualChampionshipVisible();
-      allow create, update: if isSupermaster()
-        || canManageEvent(request.resource.data.eventId);
-      allow delete: if isSupermaster();
-    }
-
-    // --- EVENTS & SUBCOLLECTIONS ---
-    match /events/{eventId} {
-      allow read: if true;
-      allow create: if isGlobalMaster() || canManageVenue(request.resource.data.venueId);
-      allow update, delete: if canManageEvent(eventId);
-
-      match /registrations/{uid} {
-        allow read: if true;
-
-        allow create: if canManageEvent(eventId)
+        allow update: if isSupermaster()
           || (
-            isSignedIn()
+            validEnv()
+            && isSignedIn()
             && request.auth.uid == uid
-            && request.resource.data.uid == uid
-            && request.resource.data.status in ['registered', 'waitlisted']
-            && request.resource.data.commanderLocked == false
-            && request.resource.data.specialBadges.size() == 0
-            && request.resource.data.manualTieBreakRank == null
+            && request.resource.data.role == resource.data.role
+            && request.resource.data.isGlobalMaster == resource.data.isGlobalMaster
+            && request.resource.data.managedVenueIds == resource.data.managedVenueIds
           );
 
-        allow update: if canManageEvent(eventId)
-          || (
-            isSignedIn()
-            && request.auth.uid == uid
-            && resource.data.commanderLocked == false
-            && request.resource.data.status in ['registered', 'waitlisted', 'dropped']
-            && request.resource.data.stats == resource.data.stats
-            && request.resource.data.specialBadges == resource.data.specialBadges
-            && request.resource.data.manualTieBreakRank == resource.data.manualTieBreakRank
-            && request.resource.data.commanderLocked == resource.data.commanderLocked
-          );
-
-        allow delete: if canManageEvent(eventId)
-          || (isSignedIn() && request.auth.uid == uid && resource.data.status in ['registered', 'waitlisted']);
+        allow delete: if isSupermaster();
       }
 
-      match /rounds/{roundId} {
-        allow read: if true;
-        allow write: if canManageEvent(eventId);
+      // --- GLOBAL CONFIG ---
+      match /config/app {
+        allow read: if validEnv();
+        allow write: if isSupermaster();
       }
 
-      match /matches/{matchId} {
-        allow read: if true;
-        allow create, delete: if canManageEvent(eventId);
-        allow update: if canManageEvent(eventId)
-          || (
-            isSignedIn()
-            && request.auth.uid in resource.data.playerUids
-            && resource.data.status in ['open', 'reported_pending']
-            && request.resource.data.status == 'reported_pending'
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reportedProposal', 'status'])
-            && request.resource.data.reportedProposal.submittedByUid == request.auth.uid
-            && request.resource.data.confirmedResult == resource.data.confirmedResult
-            && request.resource.data.players == resource.data.players
-            && request.resource.data.playerUids == resource.data.playerUids
-          );
+      match /config/theme {
+        allow read: if validEnv();
+        allow write: if isSupermaster();
       }
 
-      match /announcements/{announcementId} {
-        allow read: if true;
-        allow write: if canManageEvent(eventId);
+      match /config/scoring {
+        allow read: if validEnv();
+        allow write: if isSupermaster();
+      }
+
+      match /config/rules_commander {
+        allow read: if validEnv();
+        allow write: if isGlobalMaster();
+      }
+
+      // --- BANLIST ---
+      match /banlist_cards/{oracleId} {
+        allow read: if validEnv();
+        allow write: if isGlobalMaster();
+      }
+
+      // --- VENUES ---
+      match /venues/{venueId} {
+        allow read: if validEnv();
+        allow write: if isSupermaster();
+      }
+
+      // --- SEASONS & CHAMPIONSHIP LEDGER (Isolato se flag spento) ---
+      match /seasons/{seasonId} {
+        allow read: if validEnv() && (isSupermaster() || annualChampionshipVisible());
+        allow write: if isSupermaster();
+      }
+
+      match /championship_ledger/{ledgerId} {
+        allow read: if validEnv() && (isSupermaster() || annualChampionshipVisible());
+        allow create, update: if isSupermaster()
+          || canManageEvent(request.resource.data.eventId);
+        allow delete: if isSupermaster();
+      }
+
+      // --- EVENTS & SUBCOLLECTIONS ---
+      match /events/{eventId} {
+        allow read: if validEnv();
+        allow create: if isGlobalMaster() || canManageVenue(request.resource.data.venueId);
+        allow update, delete: if canManageEvent(eventId);
+
+        match /registrations/{uid} {
+          allow read: if validEnv();
+
+          allow create: if canManageEvent(eventId)
+            || (
+              validEnv()
+              && isSignedIn()
+              && request.auth.uid == uid
+              && request.resource.data.uid == uid
+              && request.resource.data.status in ['registered', 'waitlisted']
+              && request.resource.data.commanderLocked == false
+              && request.resource.data.specialBadges.size() == 0
+              && request.resource.data.manualTieBreakRank == null
+            );
+
+          allow update: if canManageEvent(eventId)
+            || (
+              validEnv()
+              && isSignedIn()
+              && request.auth.uid == uid
+              && resource.data.commanderLocked == false
+              && request.resource.data.status in ['registered', 'waitlisted', 'dropped']
+              && request.resource.data.stats == resource.data.stats
+              && request.resource.data.specialBadges == resource.data.specialBadges
+              && request.resource.data.manualTieBreakRank == resource.data.manualTieBreakRank
+              && request.resource.data.commanderLocked == resource.data.commanderLocked
+            );
+
+          allow delete: if canManageEvent(eventId)
+            || (validEnv() && isSignedIn() && request.auth.uid == uid && resource.data.status in ['registered', 'waitlisted']);
+        }
+
+        match /rounds/{roundId} {
+          allow read: if validEnv();
+          allow write: if canManageEvent(eventId);
+        }
+
+        match /matches/{matchId} {
+          allow read: if validEnv();
+          allow create, delete: if canManageEvent(eventId);
+          allow update: if canManageEvent(eventId)
+            || (
+              validEnv()
+              && isSignedIn()
+              && request.auth.uid in resource.data.playerUids
+              && resource.data.status in ['open', 'reported_pending']
+              && request.resource.data.status == 'reported_pending'
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reportedProposal', 'status'])
+              && request.resource.data.reportedProposal.submittedByUid == request.auth.uid
+              && request.resource.data.confirmedResult == resource.data.confirmedResult
+              && request.resource.data.players == resource.data.players
+              && request.resource.data.playerUids == resource.data.playerUids
+            );
+        }
+
+        match /announcements/{announcementId} {
+          allow read: if validEnv();
+          allow write: if canManageEvent(eventId);
+        }
       }
     }
   }

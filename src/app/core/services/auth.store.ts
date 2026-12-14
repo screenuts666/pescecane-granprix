@@ -11,7 +11,6 @@ import {
 } from 'firebase/auth';
 import {
   Unsubscribe,
-  doc,
   getDoc,
   onSnapshot,
   serverTimestamp,
@@ -20,6 +19,7 @@ import {
 } from 'firebase/firestore';
 import {
   SUPERMASTER_BOOTSTRAP_EMAIL,
+  envDoc,
   getFirebaseAuth,
   getFirebaseDb,
 } from '../firebase.client';
@@ -149,7 +149,7 @@ export class AuthStore {
   }): Promise<void> {
     const user = this.firebaseUser();
     if (!user) return;
-    const ref = doc(this.db, 'users', user.uid);
+    const ref = envDoc(this.db, 'users', user.uid);
     const snap = await getDoc(ref);
     if (!snap.exists()) {
       await this.ensureUserDocument(user, payload.nickname);
@@ -163,7 +163,7 @@ export class AuthStore {
 
   private async ensureUserDocument(user: User, customNickname?: string): Promise<void> {
     try {
-      const ref = doc(this.db, 'users', user.uid);
+      const ref = envDoc(this.db, 'users', user.uid);
       const snap = await getDoc(ref);
       const isBootstrap =
         user.email?.toLowerCase() === SUPERMASTER_BOOTSTRAP_EMAIL && user.emailVerified;
@@ -205,7 +205,7 @@ export class AuthStore {
 
   private subscribeToUserDoc(uid: string): void {
     this.userDocUnsub = onSnapshot(
-      doc(this.db, 'users', uid),
+      envDoc(this.db, 'users', uid),
       (snap) => {
         if (snap.exists()) {
           this.userDoc.set(snap.data() as UserDoc);

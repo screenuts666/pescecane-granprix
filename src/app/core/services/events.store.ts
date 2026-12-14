@@ -2,9 +2,7 @@ import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import {
   Timestamp,
   Unsubscribe,
-  collection,
   deleteDoc,
-  doc,
   onSnapshot,
   orderBy,
   query,
@@ -26,7 +24,7 @@ import {
   generateCrossPodQuarterfinals,
   generateDraftSeating,
 } from '../engines/top8-draft.engine';
-import { getFirebaseDb } from '../firebase.client';
+import { envCollection, envDoc, getFirebaseDb } from '../firebase.client';
 import {
   AnnouncementDoc,
   CommanderSelection,
@@ -177,7 +175,7 @@ export class EventsStore {
     }
 
     onSnapshot(
-      query(collection(this.db, 'events'), orderBy('scheduledAt', 'desc')),
+      query(envCollection(this.db, 'events'), orderBy('scheduledAt', 'desc')),
       (snap) => {
         if (snap.empty) {
           this.events.set([buildDefaultFeaturedEvent()]);
@@ -219,7 +217,7 @@ export class EventsStore {
 
   private subscribeToEventSubs(eventId: string): void {
     this.subUnsubs.push(
-      onSnapshot(collection(this.db, 'events', eventId, 'registrations'), (snap) => {
+      onSnapshot(envCollection(this.db, 'events', eventId, 'registrations'), (snap) => {
         this.registrations.set(
           snap.docs
             .map((d) => d.data() as RegistrationDoc)
@@ -227,12 +225,12 @@ export class EventsStore {
         );
       }),
       onSnapshot(
-        query(collection(this.db, 'events', eventId, 'rounds'), orderBy('roundNumber', 'asc')),
+        query(envCollection(this.db, 'events', eventId, 'rounds'), orderBy('roundNumber', 'asc')),
         (snap) => {
           this.rounds.set(snap.docs.map((d) => d.data() as RoundDoc));
         },
       ),
-      onSnapshot(collection(this.db, 'events', eventId, 'matches'), (snap) => {
+      onSnapshot(envCollection(this.db, 'events', eventId, 'matches'), (snap) => {
         this.matches.set(
           snap.docs
             .map((d) => d.data() as MatchDoc)
@@ -240,7 +238,7 @@ export class EventsStore {
         );
       }),
       onSnapshot(
-        query(collection(this.db, 'events', eventId, 'announcements'), orderBy('createdAt', 'desc')),
+        query(envCollection(this.db, 'events', eventId, 'announcements'), orderBy('createdAt', 'desc')),
         (snap) => {
           this.announcements.set(snap.docs.map((d) => d.data() as AnnouncementDoc));
         },
@@ -255,7 +253,7 @@ export class EventsStore {
     ).length;
     const waitlistedCount = regs.filter((r) => r.status === 'waitlisted').length;
     const checkedInCount = regs.filter((r) => r.status === 'checked_in').length;
-    await updateDoc(doc(this.db, 'events', eventId), {
+    await updateDoc(envDoc(this.db, 'events', eventId), {
       registeredCount,
       waitlistedCount,
       checkedInCount,
@@ -321,7 +319,7 @@ export class EventsStore {
       checkedInAt: null,
     };
 
-    await setDoc(doc(this.db, 'events', event.id, 'registrations', user.uid), {
+    await setDoc(envDoc(this.db, 'events', event.id, 'registrations', user.uid), {
       ...reg,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
@@ -336,7 +334,7 @@ export class EventsStore {
     const mine = regs.find((r) => r.uid === user.uid);
     if (!mine) return;
 
-    await deleteDoc(doc(this.db, 'events', event.id, 'registrations', user.uid));
+    await deleteDoc(envDoc(this.db, 'events', event.id, 'registrations', user.uid));
 
     // Auto-promote first in waitlist if spot freed
     const remaining = regs.filter((r) => r.uid !== user.uid);
@@ -345,7 +343,7 @@ export class EventsStore {
         .filter((r) => r.status === 'waitlisted')
         .sort((a, b) => a.waitlistOrder - b.waitlistOrder)[0];
       if (firstWaitlisted) {
-        await updateDoc(doc(this.db, 'events', event.id, 'registrations', firstWaitlisted.uid), {
+        await updateDoc(envDoc(this.db, 'events', event.id, 'registrations', firstWaitlisted.uid), {
           status: 'registered',
           updatedAt: serverTimestamp(),
         });
@@ -356,7 +354,7 @@ export class EventsStore {
   }
 
   async dropFromEvent(eventId: string, uid: string, roundNumber: number): Promise<void> {
-    await updateDoc(doc(this.db, 'events', eventId, 'registrations', uid), {
+    await updateDoc(envDoc(this.db, 'events', eventId, 'registrations', uid), {
       status: 'dropped',
       droppedAtRound: roundNumber,
       updatedAt: serverTimestamp(),
@@ -381,7 +379,7 @@ export class EventsStore {
       const c2 = this.banlist.checkCardLegality(partnerCommander.name, partnerCommander.oracleId);
       if (!c2.isLegal && c2.message) msgs.push(c2.message);
     }
-    await updateDoc(doc(this.db, 'events', eventId, 'registrations', uid), {
+    await updateDoc(envDoc(this.db, 'events', eventId, 'registrations', uid), {
       commander: commander ?? null,
       partnerCommander: partnerCommander ?? null,
       combinedColorIdentity,
@@ -391,7 +389,7 @@ export class EventsStore {
   }
 
   async updateDraftColors(eventId: string, uid: string, colors: string[]): Promise<void> {
-    await updateDoc(doc(this.db, 'events', eventId, 'registrations', uid), {
+    await updateDoc(envDoc(this.db, 'events', eventId, 'registrations', uid), {
       draftColorsPlayed: colors,
       updatedAt: serverTimestamp(),
     });
@@ -400,7 +398,7 @@ export class EventsStore {
   async checkInPlayer(eventId: string, uid: string, checkedIn: boolean): Promise<void> {
     const reg = this.registrations().find((r) => r.uid === uid);
     const nextStatus = checkedIn ? 'checked_in' : 'registered';
-    await updateDoc(doc(this.db, 'events', eventId, 'registrations', uid), {
+    await updateDoc(envDoc(this.db, 'events', eventId, 'registrations', uid), {
       status: nextStatus,
       checkedInAt: checkedIn ? serverTimestamp() : null,
       updatedAt: serverTimestamp(),
@@ -457,7 +455,7 @@ export class EventsStore {
       },
       checkedInAt: Timestamp.now(),
     };
-    await setDoc(doc(this.db, 'events', event.id, 'registrations', uid), {
+    await setDoc(envDoc(this.db, 'events', event.id, 'registrations', uid), {
       ...reg,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
@@ -468,7 +466,7 @@ export class EventsStore {
   async setCommanderLockAll(eventId: string, locked: boolean): Promise<void> {
     const batch = writeBatch(this.db);
     for (const r of this.registrations()) {
-      batch.update(doc(this.db, 'events', eventId, 'registrations', r.uid), {
+      batch.update(envDoc(this.db, 'events', eventId, 'registrations', r.uid), {
         commanderLocked: locked,
         updatedAt: serverTimestamp(),
       });
@@ -477,14 +475,14 @@ export class EventsStore {
   }
 
   async createOrUpdateEvent(event: EventDoc): Promise<void> {
-    await setDoc(doc(this.db, 'events', event.id), {
+    await setDoc(envDoc(this.db, 'events', event.id), {
       ...event,
       updatedAt: serverTimestamp(),
     });
   }
 
   async setEventStatus(eventId: string, status: EventStatus): Promise<void> {
-    await updateDoc(doc(this.db, 'events', eventId), {
+    await updateDoc(envDoc(this.db, 'events', eventId), {
       status,
       updatedAt: serverTimestamp(),
     });
@@ -553,7 +551,7 @@ export class EventsStore {
       };
     }
 
-    await updateDoc(doc(this.db, 'events', event.id), {
+    await updateDoc(envDoc(this.db, 'events', event.id), {
       timer: nextTimer,
       updatedAt: serverTimestamp(),
     });
@@ -572,18 +570,18 @@ export class EventsStore {
     // Lock commanders and freeze scoring snapshot on Round 1
     if (nextRoundNum === 1) {
       for (const r of this.registrations()) {
-        batch.update(doc(this.db, 'events', event.id, 'registrations', r.uid), {
+        batch.update(envDoc(this.db, 'events', event.id, 'registrations', r.uid), {
           commanderLocked: true,
         });
       }
-      batch.update(doc(this.db, 'events', event.id), {
+      batch.update(envDoc(this.db, 'events', event.id), {
         scoringSnapshot: this.config.scoringConfig().commanderTournament,
         status: 'swiss_active',
         currentRoundNumber: nextRoundNum,
         updatedAt: serverTimestamp(),
       });
     } else {
-      batch.update(doc(this.db, 'events', event.id), {
+      batch.update(envDoc(this.db, 'events', event.id), {
         status: 'swiss_active',
         currentRoundNumber: nextRoundNum,
         updatedAt: serverTimestamp(),
@@ -598,7 +596,7 @@ export class EventsStore {
       startedAt: Timestamp.now(),
       completedAt: null,
     };
-    batch.set(doc(this.db, 'events', event.id, 'rounds', roundId), roundDoc);
+    batch.set(envDoc(this.db, 'events', event.id, 'rounds', roundId), roundDoc);
 
     for (const pod of result.pods) {
       const matchId = `${roundId}-t${pod.tableNumber}`;
@@ -615,7 +613,7 @@ export class EventsStore {
         confirmedResult: null,
         status: 'open',
       };
-      batch.set(doc(this.db, 'events', event.id, 'matches', matchId), matchDoc);
+      batch.set(envDoc(this.db, 'events', event.id, 'matches', matchId), matchDoc);
     }
 
     await batch.commit();
@@ -638,11 +636,11 @@ export class EventsStore {
     const newPlayersB = matchB.players.map((p) => (p.uid === uidB ? slotA : p));
 
     const batch = writeBatch(this.db);
-    batch.update(doc(this.db, 'events', eventId, 'matches', matchA.id), {
+    batch.update(envDoc(this.db, 'events', eventId, 'matches', matchA.id), {
       players: newPlayersA,
       playerUids: newPlayersA.map((p) => p.uid),
     });
-    batch.update(doc(this.db, 'events', eventId, 'matches', matchB.id), {
+    batch.update(envDoc(this.db, 'events', eventId, 'matches', matchB.id), {
       players: newPlayersB,
       playerUids: newPlayersB.map((p) => p.uid),
     });
@@ -656,7 +654,7 @@ export class EventsStore {
   ): Promise<void> {
     const uid = this.auth.firebaseUser()?.uid;
     if (!uid) return;
-    await updateDoc(doc(this.db, 'events', eventId, 'matches', matchId), {
+    await updateDoc(envDoc(this.db, 'events', eventId, 'matches', matchId), {
       status: 'reported_pending',
       reportedProposal: {
         ...outcome,
@@ -708,7 +706,7 @@ export class EventsStore {
       pointsAwarded,
     };
 
-    await updateDoc(doc(this.db, 'events', event.id, 'matches', match.id), {
+    await updateDoc(envDoc(this.db, 'events', event.id, 'matches', match.id), {
       status: 'confirmed',
       confirmedResult,
     });
@@ -741,7 +739,7 @@ export class EventsStore {
 
       const batch = writeBatch(this.db);
       for (const ranked of result.ranked) {
-        batch.update(doc(this.db, 'events', event.id, 'registrations', ranked.uid), {
+        batch.update(envDoc(this.db, 'events', event.id, 'registrations', ranked.uid), {
           stats: ranked.stats,
           updatedAt: serverTimestamp(),
         });
@@ -776,7 +774,7 @@ export class EventsStore {
     const roundId = nextPhase;
     const roundNumber = nextPhase === 'top8_semifinals' ? 2 : 3;
     const batch = writeBatch(this.db);
-    batch.set(doc(this.db, 'events', eventId, 'rounds', roundId), {
+    batch.set(envDoc(this.db, 'events', eventId, 'rounds', roundId), {
       id: roundId,
       roundNumber,
       phase: nextPhase,
@@ -803,7 +801,7 @@ export class EventsStore {
         confirmedResult: null,
         status: 'open',
       };
-      batch.set(doc(this.db, 'events', eventId, 'matches', mId), mDoc);
+      batch.set(envDoc(this.db, 'events', eventId, 'matches', mId), mDoc);
     }
 
     await batch.commit();
@@ -814,7 +812,7 @@ export class EventsStore {
     uid: string,
     rank: number | null,
   ): Promise<void> {
-    await updateDoc(doc(this.db, 'events', eventId, 'registrations', uid), {
+    await updateDoc(envDoc(this.db, 'events', eventId, 'registrations', uid), {
       manualTieBreakRank: rank,
       updatedAt: serverTimestamp(),
     });
@@ -829,7 +827,7 @@ export class EventsStore {
     } else {
       current.add(badge);
     }
-    await updateDoc(doc(this.db, 'events', eventId, 'registrations', uid), {
+    await updateDoc(envDoc(this.db, 'events', eventId, 'registrations', uid), {
       specialBadges: [...current],
       updatedAt: serverTimestamp(),
     });
@@ -853,7 +851,7 @@ export class EventsStore {
 
     const draftMinutes = this.config.scoringConfig().limitedTournament.defaultDraftMinutes;
     const batch = writeBatch(this.db);
-    batch.update(doc(this.db, 'events', event.id), {
+    batch.update(envDoc(this.db, 'events', event.id), {
       status: 'top8_draft_seating',
       timer: {
         status: 'idle',
@@ -865,7 +863,7 @@ export class EventsStore {
       updatedAt: serverTimestamp(),
     });
 
-    batch.set(doc(this.db, 'events', event.id, 'rounds', 'draft-seating'), {
+    batch.set(envDoc(this.db, 'events', event.id, 'rounds', 'draft-seating'), {
       id: 'draft-seating',
       roundNumber: 0,
       phase: 'draft_seating',
@@ -874,7 +872,7 @@ export class EventsStore {
       completedAt: null,
     });
 
-    batch.set(doc(this.db, 'events', event.id, 'matches', 'top8-draft-table'), {
+    batch.set(envDoc(this.db, 'events', event.id, 'matches', 'top8-draft-table'), {
       id: 'top8-draft-table',
       roundId: 'draft-seating',
       roundNumber: 0,
@@ -913,7 +911,7 @@ export class EventsStore {
     const roundMinutes = this.config.scoringConfig().limitedTournament.defaultRoundMinutes;
 
     const batch = writeBatch(this.db);
-    batch.update(doc(this.db, 'events', event.id), {
+    batch.update(envDoc(this.db, 'events', event.id), {
       status: 'top8_active',
       timer: {
         status: 'idle',
@@ -925,7 +923,7 @@ export class EventsStore {
       updatedAt: serverTimestamp(),
     });
 
-    batch.set(doc(this.db, 'events', event.id, 'rounds', 'top8_quarterfinals'), {
+    batch.set(envDoc(this.db, 'events', event.id, 'rounds', 'top8_quarterfinals'), {
       id: 'top8_quarterfinals',
       roundNumber: 1,
       phase: 'top8_quarterfinals',
@@ -936,7 +934,7 @@ export class EventsStore {
 
     for (const qf of qfs) {
       const mId = `top8_quarterfinals-${qf.bracketSlot}`;
-      batch.set(doc(this.db, 'events', event.id, 'matches', mId), {
+      batch.set(envDoc(this.db, 'events', event.id, 'matches', mId), {
         id: mId,
         roundId: 'top8_quarterfinals',
         roundNumber: qf.roundNumber,
@@ -965,7 +963,7 @@ export class EventsStore {
 
     const batch = writeBatch(this.db);
     if (nextRound === 1) {
-      batch.update(doc(this.db, 'events', event.id), {
+      batch.update(envDoc(this.db, 'events', event.id), {
         status: 'swiss_active',
         currentRoundNumber: nextRound,
         scoringSnapshot: this.config.scoringConfig().limitedTournament,
@@ -979,13 +977,13 @@ export class EventsStore {
         updatedAt: serverTimestamp(),
       });
     } else {
-      batch.update(doc(this.db, 'events', event.id), {
+      batch.update(envDoc(this.db, 'events', event.id), {
         currentRoundNumber: nextRound,
         updatedAt: serverTimestamp(),
       });
     }
 
-    batch.set(doc(this.db, 'events', event.id, 'rounds', roundId), {
+    batch.set(envDoc(this.db, 'events', event.id, 'rounds', roundId), {
       id: roundId,
       roundNumber: nextRound,
       phase: 'limited_swiss',
@@ -998,7 +996,7 @@ export class EventsStore {
       const mId = `${roundId}-t${p.tableNumber}`;
       const pUid = p.players[0].uid;
       const winPts = this.config.scoringConfig().limitedTournament.matchWinPoints;
-      batch.set(doc(this.db, 'events', event.id, 'matches', mId), {
+      batch.set(envDoc(this.db, 'events', event.id, 'matches', mId), {
         id: mId,
         roundId,
         roundNumber: nextRound,
@@ -1031,7 +1029,7 @@ export class EventsStore {
     const championUid = finalMatch?.confirmedResult?.winnerUid ?? null;
     const finalistUids = finalMatch ? finalMatch.playerUids : [];
 
-    await updateDoc(doc(this.db, 'events', event.id), {
+    await updateDoc(envDoc(this.db, 'events', event.id), {
       status: 'completed',
       updatedAt: serverTimestamp(),
     });
@@ -1056,7 +1054,7 @@ export class EventsStore {
     pinned: boolean,
   ): Promise<void> {
     const id = `ann-${Date.now()}`;
-    await setDoc(doc(this.db, 'events', eventId, 'announcements', id), {
+    await setDoc(envDoc(this.db, 'events', eventId, 'announcements', id), {
       id,
       message: message.trim(),
       priority,
@@ -1067,6 +1065,6 @@ export class EventsStore {
   }
 
   async deleteAnnouncement(eventId: string, id: string): Promise<void> {
-    await deleteDoc(doc(this.db, 'events', eventId, 'announcements', id));
+    await deleteDoc(envDoc(this.db, 'events', eventId, 'announcements', id));
   }
 }

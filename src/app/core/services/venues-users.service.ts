@@ -1,15 +1,13 @@
 import { Injectable, inject, signal } from '@angular/core';
 import {
-  collection,
   deleteDoc,
-  doc,
   onSnapshot,
   serverTimestamp,
   setDoc,
   updateDoc,
   writeBatch,
 } from 'firebase/firestore';
-import { getFirebaseDb } from '../firebase.client';
+import { envCollection, envDoc, getFirebaseDb } from '../firebase.client';
 import {
   ChampionshipLedgerDoc,
   SeasonDoc,
@@ -34,7 +32,7 @@ export class VenuesUsersService {
 
   constructor() {
     onSnapshot(
-      collection(this.db, 'venues'),
+      envCollection(this.db, 'venues'),
       (snap) => {
         if (!snap.empty) {
           this.venues.set(
@@ -50,7 +48,7 @@ export class VenuesUsersService {
     );
 
     onSnapshot(
-      collection(this.db, 'users'),
+      envCollection(this.db, 'users'),
       (snap) => {
         this.users.set(
           snap.docs
@@ -62,7 +60,7 @@ export class VenuesUsersService {
     );
 
     onSnapshot(
-      collection(this.db, 'seasons'),
+      envCollection(this.db, 'seasons'),
       (snap) => {
         if (!snap.empty) {
           this.seasons.set(
@@ -74,7 +72,7 @@ export class VenuesUsersService {
     );
 
     onSnapshot(
-      collection(this.db, 'championship_ledger'),
+      envCollection(this.db, 'championship_ledger'),
       (snap) => {
         this.ledgerEntries.set(snap.docs.map((d) => d.data() as ChampionshipLedgerDoc));
       },
@@ -83,14 +81,14 @@ export class VenuesUsersService {
   }
 
   async saveVenue(venue: VenueDoc): Promise<void> {
-    await setDoc(doc(this.db, 'venues', venue.id), {
+    await setDoc(envDoc(this.db, 'venues', venue.id), {
       ...venue,
       createdAt: venue.createdAt ?? serverTimestamp(),
     });
   }
 
   async deleteVenue(venueId: string): Promise<void> {
-    await deleteDoc(doc(this.db, 'venues', venueId));
+    await deleteDoc(envDoc(this.db, 'venues', venueId));
   }
 
   async updateUserRole(
@@ -99,7 +97,7 @@ export class VenuesUsersService {
     isGlobalMaster: boolean,
     managedVenueIds: string[],
   ): Promise<void> {
-    await updateDoc(doc(this.db, 'users', uid), {
+    await updateDoc(envDoc(this.db, 'users', uid), {
       role,
       isGlobalMaster: role === 'supermaster_dev' ? true : isGlobalMaster,
       managedVenueIds: role === 'master' ? managedVenueIds : [],
@@ -112,7 +110,7 @@ export class VenuesUsersService {
     for (let i = 0; i < entries.length; i += 400) {
       const batch = writeBatch(this.db);
       for (const entry of entries.slice(i, i + 400)) {
-        batch.set(doc(this.db, 'championship_ledger', entry.id), entry);
+        batch.set(envDoc(this.db, 'championship_ledger', entry.id), entry);
       }
       await batch.commit();
     }

@@ -2,194 +2,209 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    function isSignedIn() {
-      return request.auth != null;
-    }
+    match /environments/{env} {
+      function validEnv() {
+        return env in ['dev', 'prod'];
+      }
 
-    function userPath(uid) {
-      return /databases/$(database)/documents/users/$(uid);
-    }
+      function isSignedIn() {
+        return request.auth != null;
+      }
 
-    function hasUserDoc() {
-      return isSignedIn() && exists(userPath(request.auth.uid));
-    }
+      function userPath(uid) {
+        return /databases/$(database)/documents/environments/$(env)/users/$(uid);
+      }
 
-    function userDoc() {
-      return get(userPath(request.auth.uid)).data;
-    }
+      function hasUserDoc() {
+        return isSignedIn() && exists(userPath(request.auth.uid));
+      }
 
-    function isBootstrapSupermaster() {
-      return isSignedIn()
-        && request.auth.token.email == 'giradischi666@gmail.com'
-        && request.auth.token.email_verified == true;
-    }
+      function userDoc() {
+        return get(userPath(request.auth.uid)).data;
+      }
 
-    function isSupermaster() {
-      return isBootstrapSupermaster()
-        || (hasUserDoc() && userDoc().role == 'supermaster_dev');
-    }
+      function isBootstrapSupermaster() {
+        return isSignedIn()
+          && request.auth.token.email == 'giradischi666@gmail.com'
+          && request.auth.token.email_verified == true;
+      }
 
-    function isGlobalMaster() {
-      return isSupermaster()
-        || (hasUserDoc() && userDoc().role == 'master' && userDoc().isGlobalMaster == true);
-    }
-
-    function canManageVenue(venueId) {
-      return isGlobalMaster()
-        || (hasUserDoc()
-            && userDoc().role == 'master'
-            && venueId in userDoc().managedVenueIds);
-    }
-
-    function eventDoc(eventId) {
-      return get(/databases/$(database)/documents/events/$(eventId)).data;
-    }
-
-    function canManageEvent(eventId) {
-      return isGlobalMaster()
-        || canManageVenue(eventDoc(eventId).venueId);
-    }
-
-    function annualChampionshipVisible() {
-      return exists(/databases/$(database)/documents/config/app)
-        && get(/databases/$(database)/documents/config/app).data.annualChampionshipEnabled == true;
-    }
-
-    // --- USERS ---
-    match /users/{uid} {
-      allow read: if isSignedIn()
-        && (request.auth.uid == uid || isGlobalMaster() || isSupermaster() || hasUserDoc());
-
-      allow create: if isSignedIn()
-        && request.auth.uid == uid
-        && (
+      function isSupermaster() {
+        return validEnv() && (
           isBootstrapSupermaster()
-          || (
-            request.resource.data.role == 'player'
-            && request.resource.data.isGlobalMaster == false
-            && request.resource.data.managedVenueIds.size() == 0
-          )
+          || (hasUserDoc() && userDoc().role == 'supermaster_dev')
         );
+      }
 
-      allow update: if isSupermaster()
-        || (
-          isSignedIn()
+      function isGlobalMaster() {
+        return validEnv() && (
+          isSupermaster()
+          || (hasUserDoc() && userDoc().role == 'master' && userDoc().isGlobalMaster == true)
+        );
+      }
+
+      function canManageVenue(venueId) {
+        return isGlobalMaster()
+          || (validEnv()
+              && hasUserDoc()
+              && userDoc().role == 'master'
+              && venueId in userDoc().managedVenueIds);
+      }
+
+      function eventDoc(eventId) {
+        return get(/databases/$(database)/documents/environments/$(env)/events/$(eventId)).data;
+      }
+
+      function canManageEvent(eventId) {
+        return isGlobalMaster()
+          || canManageVenue(eventDoc(eventId).venueId);
+      }
+
+      function annualChampionshipVisible() {
+        return exists(/databases/$(database)/documents/environments/$(env)/config/app)
+          && get(/databases/$(database)/documents/environments/$(env)/config/app).data.annualChampionshipEnabled == true;
+      }
+
+      // --- USERS ---
+      match /users/{uid} {
+        allow read: if validEnv() && isSignedIn()
+          && (request.auth.uid == uid || isGlobalMaster() || isSupermaster() || hasUserDoc());
+
+        allow create: if validEnv() && isSignedIn()
           && request.auth.uid == uid
-          && request.resource.data.role == resource.data.role
-          && request.resource.data.isGlobalMaster == resource.data.isGlobalMaster
-          && request.resource.data.managedVenueIds == resource.data.managedVenueIds
-        );
+          && (
+            isBootstrapSupermaster()
+            || (
+              request.resource.data.role == 'player'
+              && request.resource.data.isGlobalMaster == false
+              && request.resource.data.managedVenueIds.size() == 0
+            )
+          );
 
-      allow delete: if isSupermaster();
-    }
-
-    // --- GLOBAL CONFIG ---
-    match /config/app {
-      allow read: if true;
-      allow write: if isSupermaster();
-    }
-
-    match /config/theme {
-      allow read: if true;
-      allow write: if isSupermaster();
-    }
-
-    match /config/scoring {
-      allow read: if true;
-      allow write: if isSupermaster();
-    }
-
-    match /config/rules_commander {
-      allow read: if true;
-      allow write: if isGlobalMaster();
-    }
-
-    // --- BANLIST ---
-    match /banlist_cards/{oracleId} {
-      allow read: if true;
-      allow write: if isGlobalMaster();
-    }
-
-    // --- VENUES ---
-    match /venues/{venueId} {
-      allow read: if true;
-      allow write: if isSupermaster();
-    }
-
-    // --- SEASONS & CHAMPIONSHIP LEDGER (Isolato se flag spento) ---
-    match /seasons/{seasonId} {
-      allow read: if isSupermaster() || annualChampionshipVisible();
-      allow write: if isSupermaster();
-    }
-
-    match /championship_ledger/{ledgerId} {
-      allow read: if isSupermaster() || annualChampionshipVisible();
-      allow create, update: if isSupermaster()
-        || canManageEvent(request.resource.data.eventId);
-      allow delete: if isSupermaster();
-    }
-
-    // --- EVENTS & SUBCOLLECTIONS ---
-    match /events/{eventId} {
-      allow read: if true;
-      allow create: if isGlobalMaster() || canManageVenue(request.resource.data.venueId);
-      allow update, delete: if canManageEvent(eventId);
-
-      match /registrations/{uid} {
-        allow read: if true;
-
-        allow create: if canManageEvent(eventId)
+        allow update: if isSupermaster()
           || (
-            isSignedIn()
+            validEnv()
+            && isSignedIn()
             && request.auth.uid == uid
-            && request.resource.data.uid == uid
-            && request.resource.data.status in ['registered', 'waitlisted']
-            && request.resource.data.commanderLocked == false
-            && request.resource.data.specialBadges.size() == 0
-            && request.resource.data.manualTieBreakRank == null
+            && request.resource.data.role == resource.data.role
+            && request.resource.data.isGlobalMaster == resource.data.isGlobalMaster
+            && request.resource.data.managedVenueIds == resource.data.managedVenueIds
           );
 
-        allow update: if canManageEvent(eventId)
-          || (
-            isSignedIn()
-            && request.auth.uid == uid
-            && resource.data.commanderLocked == false
-            && request.resource.data.status in ['registered', 'waitlisted', 'dropped']
-            && request.resource.data.stats == resource.data.stats
-            && request.resource.data.specialBadges == resource.data.specialBadges
-            && request.resource.data.manualTieBreakRank == resource.data.manualTieBreakRank
-            && request.resource.data.commanderLocked == resource.data.commanderLocked
-          );
-
-        allow delete: if canManageEvent(eventId)
-          || (isSignedIn() && request.auth.uid == uid && resource.data.status in ['registered', 'waitlisted']);
+        allow delete: if isSupermaster();
       }
 
-      match /rounds/{roundId} {
-        allow read: if true;
-        allow write: if canManageEvent(eventId);
+      // --- GLOBAL CONFIG ---
+      match /config/app {
+        allow read: if validEnv();
+        allow write: if isSupermaster();
       }
 
-      match /matches/{matchId} {
-        allow read: if true;
-        allow create, delete: if canManageEvent(eventId);
-        allow update: if canManageEvent(eventId)
-          || (
-            isSignedIn()
-            && request.auth.uid in resource.data.playerUids
-            && resource.data.status in ['open', 'reported_pending']
-            && request.resource.data.status == 'reported_pending'
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reportedProposal', 'status'])
-            && request.resource.data.reportedProposal.submittedByUid == request.auth.uid
-            && request.resource.data.confirmedResult == resource.data.confirmedResult
-            && request.resource.data.players == resource.data.players
-            && request.resource.data.playerUids == resource.data.playerUids
-          );
+      match /config/theme {
+        allow read: if validEnv();
+        allow write: if isSupermaster();
       }
 
-      match /announcements/{announcementId} {
-        allow read: if true;
-        allow write: if canManageEvent(eventId);
+      match /config/scoring {
+        allow read: if validEnv();
+        allow write: if isSupermaster();
+      }
+
+      match /config/rules_commander {
+        allow read: if validEnv();
+        allow write: if isGlobalMaster();
+      }
+
+      // --- BANLIST ---
+      match /banlist_cards/{oracleId} {
+        allow read: if validEnv();
+        allow write: if isGlobalMaster();
+      }
+
+      // --- VENUES ---
+      match /venues/{venueId} {
+        allow read: if validEnv();
+        allow write: if isSupermaster();
+      }
+
+      // --- SEASONS & CHAMPIONSHIP LEDGER (Isolato se flag spento) ---
+      match /seasons/{seasonId} {
+        allow read: if validEnv() && (isSupermaster() || annualChampionshipVisible());
+        allow write: if isSupermaster();
+      }
+
+      match /championship_ledger/{ledgerId} {
+        allow read: if validEnv() && (isSupermaster() || annualChampionshipVisible());
+        allow create, update: if isSupermaster()
+          || canManageEvent(request.resource.data.eventId);
+        allow delete: if isSupermaster();
+      }
+
+      // --- EVENTS & SUBCOLLECTIONS ---
+      match /events/{eventId} {
+        allow read: if validEnv();
+        allow create: if isGlobalMaster() || canManageVenue(request.resource.data.venueId);
+        allow update, delete: if canManageEvent(eventId);
+
+        match /registrations/{uid} {
+          allow read: if validEnv();
+
+          allow create: if canManageEvent(eventId)
+            || (
+              validEnv()
+              && isSignedIn()
+              && request.auth.uid == uid
+              && request.resource.data.uid == uid
+              && request.resource.data.status in ['registered', 'waitlisted']
+              && request.resource.data.commanderLocked == false
+              && request.resource.data.specialBadges.size() == 0
+              && request.resource.data.manualTieBreakRank == null
+            );
+
+          allow update: if canManageEvent(eventId)
+            || (
+              validEnv()
+              && isSignedIn()
+              && request.auth.uid == uid
+              && resource.data.commanderLocked == false
+              && request.resource.data.status in ['registered', 'waitlisted', 'dropped']
+              && request.resource.data.stats == resource.data.stats
+              && request.resource.data.specialBadges == resource.data.specialBadges
+              && request.resource.data.manualTieBreakRank == resource.data.manualTieBreakRank
+              && request.resource.data.commanderLocked == resource.data.commanderLocked
+            );
+
+          allow delete: if canManageEvent(eventId)
+            || (validEnv() && isSignedIn() && request.auth.uid == uid && resource.data.status in ['registered', 'waitlisted']);
+        }
+
+        match /rounds/{roundId} {
+          allow read: if validEnv();
+          allow write: if canManageEvent(eventId);
+        }
+
+        match /matches/{matchId} {
+          allow read: if validEnv();
+          allow create, delete: if canManageEvent(eventId);
+          allow update: if canManageEvent(eventId)
+            || (
+              validEnv()
+              && isSignedIn()
+              && request.auth.uid in resource.data.playerUids
+              && resource.data.status in ['open', 'reported_pending']
+              && request.resource.data.status == 'reported_pending'
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reportedProposal', 'status'])
+              && request.resource.data.reportedProposal.submittedByUid == request.auth.uid
+              && request.resource.data.confirmedResult == resource.data.confirmedResult
+              && request.resource.data.players == resource.data.players
+              && request.resource.data.playerUids == resource.data.playerUids
+            );
+        }
+
+        match /announcements/{announcementId} {
+          allow read: if validEnv();
+          allow write: if canManageEvent(eventId);
+        }
       }
     }
   }

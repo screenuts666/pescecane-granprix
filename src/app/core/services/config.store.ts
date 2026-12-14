@@ -1,6 +1,6 @@
 import { Injectable, computed, effect, signal } from '@angular/core';
-import { doc, onSnapshot, serverTimestamp, setDoc } from 'firebase/firestore';
-import { getFirebaseDb } from '../firebase.client';
+import { onSnapshot, serverTimestamp, setDoc } from 'firebase/firestore';
+import { envDoc, getFirebaseDb } from '../firebase.client';
 import {
   AppConfigDoc,
   CommanderRulesConfigDoc,
@@ -105,7 +105,7 @@ export class ConfigStore {
       ...partial,
       updatedBy: updatedByUid,
     };
-    await setDoc(doc(this.db, 'config', 'app'), {
+    await setDoc(envDoc(this.db, 'config', 'app'), {
       ...merged,
       updatedAt: serverTimestamp(),
     });
@@ -124,7 +124,7 @@ export class ConfigStore {
       accentPresetName,
       updatedBy: updatedByUid,
     };
-    await setDoc(doc(this.db, 'config', 'theme'), {
+    await setDoc(envDoc(this.db, 'config', 'theme'), {
       ...next,
       updatedAt: serverTimestamp(),
     });
@@ -132,7 +132,7 @@ export class ConfigStore {
   }
 
   async saveScoringConfig(next: ScoringConfigDoc, updatedByUid: string): Promise<void> {
-    await setDoc(doc(this.db, 'config', 'scoring'), {
+    await setDoc(envDoc(this.db, 'config', 'scoring'), {
       ...next,
       updatedBy: updatedByUid,
       updatedAt: serverTimestamp(),
@@ -140,7 +140,7 @@ export class ConfigStore {
   }
 
   async saveRulesConfig(next: CommanderRulesConfigDoc, updatedByUid: string): Promise<void> {
-    await setDoc(doc(this.db, 'config', 'rules_commander'), {
+    await setDoc(envDoc(this.db, 'config', 'rules_commander'), {
       ...next,
       updatedBy: updatedByUid,
       updatedAt: serverTimestamp(),
@@ -149,7 +149,7 @@ export class ConfigStore {
 
   private subscribeConfigs(): void {
     onSnapshot(
-      doc(this.db, 'config', 'app'),
+      envDoc(this.db, 'config', 'app'),
       (snap) => {
         this.firestoreReachable.set(true);
         if (snap.exists()) {
@@ -166,7 +166,7 @@ export class ConfigStore {
     );
 
     onSnapshot(
-      doc(this.db, 'config', 'theme'),
+      envDoc(this.db, 'config', 'theme'),
       (snap) => {
         if (snap.exists()) {
           this.themeConfig.set(snap.data() as ThemeConfigDoc);
@@ -180,7 +180,7 @@ export class ConfigStore {
     );
 
     onSnapshot(
-      doc(this.db, 'config', 'scoring'),
+      envDoc(this.db, 'config', 'scoring'),
       (snap) => {
         if (snap.exists()) {
           this.scoringConfig.set(snap.data() as ScoringConfigDoc);
@@ -194,7 +194,7 @@ export class ConfigStore {
     );
 
     onSnapshot(
-      doc(this.db, 'config', 'rules_commander'),
+      envDoc(this.db, 'config', 'rules_commander'),
       (snap) => {
         if (snap.exists()) {
           this.rulesConfig.set(snap.data() as CommanderRulesConfigDoc);

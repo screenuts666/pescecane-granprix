@@ -1,5 +1,17 @@
 {
   "projects": {
     "default": "pescecane-granprix"
+  },
+  "targets": {
+    "pescecane-granprix": {
+      "hosting": {
+        "prod": [
+          "pescecane-granprix"
+        ],
+        "dev": [
+          "pescecane-granprix-dev"
+        ]
+      }
+    }
   }
 }
