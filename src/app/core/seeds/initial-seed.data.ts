@@ -12,12 +12,12 @@ import {
 } from '../models/firestore.models';
 
 export const THEME_PRESETS: ThemePreset[] = [
-  { id: 'signal-red', name: 'Rosso Segnale', hex: '#E63946', contrastTextHex: '#FFFFFF' },
-  { id: 'buoy-orange', name: 'Arancio Boa', hex: '#FF5A1F', contrastTextHex: '#FFFFFF' },
-  { id: 'abyss-cyan', name: 'Ciano Abisso', hex: '#00A8C6', contrastTextHex: '#0A0C0F' },
-  { id: 'beacon-yellow', name: 'Giallo Boetta', hex: '#EAB308', contrastTextHex: '#0A0C0F' },
-  { id: 'radar-green', name: 'Verde Radar', hex: '#65A30D', contrastTextHex: '#FFFFFF' },
-  { id: 'arctic-ice', name: 'Ghiaccio Artico', hex: '#E2E8F0', contrastTextHex: '#0A0C0F' },
+  { id: 'pelagic-petrol', name: 'Petrolio Pelagico', hex: '#0B3954', contrastTextHex: '#FFFFFF' },
+  { id: 'trophy-brass', name: 'Ottone Trofeo', hex: '#C8962A', contrastTextHex: '#081521' },
+  { id: 'shark-blue', name: 'Blu Squalo', hex: '#1D4ED8', contrastTextHex: '#FFFFFF' },
+  { id: 'abyss-cyan', name: 'Ciano Abisso', hex: '#0E7490', contrastTextHex: '#FFFFFF' },
+  { id: 'buoy-orange', name: 'Arancio Boetta', hex: '#C2410C', contrastTextHex: '#FFFFFF' },
+  { id: 'steel-slate', name: 'Ardesia Corazzata', hex: '#334155', contrastTextHex: '#FFFFFF' },
 ];
 
 export const DEFAULT_APP_CONFIG: AppConfigDoc = {
@@ -29,9 +29,10 @@ export const DEFAULT_APP_CONFIG: AppConfigDoc = {
 };
 
 export const DEFAULT_THEME_CONFIG: ThemeConfigDoc = {
-  defaultMode: 'dark',
-  accentColorHex: '#E63946',
-  accentPresetName: 'Rosso Segnale',
+  schemaVersion: 2,
+  defaultMode: 'light',
+  accentColorHex: '#0B3954',
+  accentPresetName: 'Petrolio Pelagico',
   presets: THEME_PRESETS,
 };
 

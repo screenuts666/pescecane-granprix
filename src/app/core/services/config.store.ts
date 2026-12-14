@@ -14,7 +14,7 @@ import {
   DEFAULT_THEME_CONFIG,
 } from '../seeds/initial-seed.data';
 
-const LOCAL_THEME_KEY = 'pescecane_local_mode';
+const LOCAL_THEME_KEY = 'pescecane_local_mode_v2';
 
 function computeContrastColor(hex: string): string {
   const clean = hex.replace('#', '');
@@ -23,7 +23,7 @@ function computeContrastColor(hex: string): string {
   const g = parseInt(clean.slice(2, 4), 16);
   const b = parseInt(clean.slice(4, 6), 16);
   const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-  return luminance > 0.62 ? '#0A0C0F' : '#FFFFFF';
+  return luminance > 0.62 ? '#081521' : '#FFFFFF';
 }
 
 @Injectable({ providedIn: 'root' })
@@ -44,11 +44,11 @@ export class ConfigStore {
   readonly previewMode = signal<'dark' | 'light' | null>(null);
 
   readonly activeMode = computed<'dark' | 'light'>(
-    () => this.previewMode() ?? this.localModeOverride() ?? this.themeConfig().defaultMode ?? 'dark',
+    () => this.previewMode() ?? this.localModeOverride() ?? this.themeConfig().defaultMode ?? 'light',
   );
 
   readonly activeAccentHex = computed<string>(
-    () => this.previewAccentHex() ?? this.themeConfig().accentColorHex ?? '#E63946',
+    () => this.previewAccentHex() ?? this.themeConfig().accentColorHex ?? '#0B3954',
   );
 
   readonly activeAccentContrast = computed<string>(() =>
@@ -119,6 +119,7 @@ export class ConfigStore {
   ): Promise<void> {
     const next: ThemeConfigDoc = {
       ...this.themeConfig(),
+      schemaVersion: 2,
       defaultMode,
       accentColorHex,
       accentPresetName,
@@ -169,7 +170,13 @@ export class ConfigStore {
       envDoc(this.db, 'config', 'theme'),
       (snap) => {
         if (snap.exists()) {
-          this.themeConfig.set(snap.data() as ThemeConfigDoc);
+          const data = snap.data() as ThemeConfigDoc;
+          // Auto-upgrade legacy v1 dark/red config so old Artisan-like palette never overrides v2
+          if (!data.schemaVersion || data.schemaVersion < 2 || data.accentColorHex === '#E63946') {
+            this.themeConfig.set(DEFAULT_THEME_CONFIG);
+          } else {
+            this.themeConfig.set(data);
+          }
         } else {
           this.themeConfig.set(DEFAULT_THEME_CONFIG);
         }

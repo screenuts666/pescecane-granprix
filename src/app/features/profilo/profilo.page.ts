@@ -43,7 +43,7 @@ import { ScrollMemoryDirective } from '../../shared/scroll-memory.directive';
         <ion-buttons slot="end">
           <button class="pg-btn pg-btn-ghost pg-btn-sm" (click)="config.toggleLocalThemeMode()">
             <ion-icon name="contrast-outline" />
-            <span>{{ config.activeMode() === 'dark' ? 'Light' : 'Dark' }}</span>
+            <span>{{ config.activeMode() === 'light' ? 'Abisso' : 'Acciaio' }}</span>
           </button>
         </ion-buttons>
       </ion-toolbar>
@@ -201,7 +201,7 @@ import { ScrollMemoryDirective } from '../../shared/scroll-memory.directive';
             <div>
               <div class="pg-label">Aspetto Interfaccia</div>
               <div class="pg-muted">
-                Tema attuale: {{ config.activeMode() === 'dark' ? 'Dark Opaco' : 'Light Editoriale' }}
+                Tema attuale: {{ config.activeMode() === 'light' ? 'Acciaio Squalo (Metallico)' : 'Abisso Marino (Oceano)' }}
               </div>
             </div>
             <button class="pg-btn pg-btn-sm" (click)="config.toggleLocalThemeMode()">

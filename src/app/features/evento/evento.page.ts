@@ -12,6 +12,7 @@ import {
 } from '@ionic/angular';
 import { CommanderSelection, EventDoc, MatchDoc } from '../../core/models/firestore.models';
 import { AuthStore } from '../../core/services/auth.store';
+import { ConfigStore } from '../../core/services/config.store';
 import { EventsStore } from '../../core/services/events.store';
 import { NavigationHistoryService } from '../../core/services/navigation-history.service';
 import { ScryfallCardSummary, ScryfallService } from '../../core/services/scryfall.service';
@@ -44,11 +45,19 @@ type EventoSubView = 'tables' | 'standings' | 'players' | 'hub';
           <app-back-button />
         </ion-buttons>
         <ion-title>
-          <app-brand-mark [size]="20" />
+          <app-brand-mark [size]="26" />
         </ion-title>
-        <ion-buttons slot="end">
+        <ion-buttons slot="end" style="gap: 6px">
+          <button
+            type="button"
+            class="pg-btn pg-btn-ghost pg-btn-sm"
+            (click)="config.toggleLocalThemeMode()"
+          >
+            <ion-icon name="contrast-outline" />
+            <span>{{ config.activeMode() === 'light' ? 'Abisso' : 'Acciaio' }}</span>
+          </button>
           @if (auth.isAnyMaster()) {
-            <a class="pg-btn pg-btn-accent pg-btn-sm" routerLink="/backoffice">
+            <a class="pg-btn pg-btn-brass pg-btn-sm" routerLink="/backoffice">
               <ion-icon name="settings-outline" />
               <span>Regia</span>
             </a>
@@ -97,21 +106,25 @@ type EventoSubView = 'tables' | 'standings' | 'players' | 'hub';
         }
 
         @if (eventsStore.activeEvent(); as ev) {
-          <!-- ==================== STICKY HUD: IL TUO TAVOLO ==================== -->
+          <!-- ==================== STICKY MATCH SLIP: IL TUO TAVOLO ==================== -->
           @if (eventsStore.myActiveMatch(); as myMatch) {
-            <div class="pg-card-accent pg-stack" style="border-width: 2px; border-left-width: 6px">
-              <div class="pg-row-between" style="flex-wrap: wrap">
+            <div class="pg-ticket">
+              <div class="pg-ticket-head pg-row-between" style="flex-wrap: wrap">
                 <div>
-                  <span class="pg-label">IL TUO TAVOLO ATTIVO · TURNO {{ myMatch.roundNumber }}</span>
-                  <div class="pg-mono" style="font-size: 28px; font-weight: 700; line-height: 1.1">
-                    {{ myMatch.bracketSlot ? myMatch.bracketSlot : 'TAVOLO ' + myMatch.tableNumber }}
+                  <div style="font-size: 11px; font-weight: 700; letter-spacing: 0.08em; opacity: 0.85">
+                    IL TUO TAVOLO ATTIVO · TURNO {{ myMatch.roundNumber }}
+                  </div>
+                  <div class="pg-mono" style="font-size: 30px; font-weight: 700; line-height: 1.05">
+                    {{ myMatch.bracketSlot ? myMatch.bracketSlot : 'TAV. ' + myMatch.tableNumber }}
                   </div>
                 </div>
-                <div style="text-align: right">
-                  <span class="pg-label">TIMER TURNO</span>
+                <div
+                  style="background: var(--pg-surface); color: var(--pg-text); border: 2px solid var(--pg-border); padding: 6px 12px; text-align: right"
+                >
+                  <div class="pg-label">CRONOMETRO</div>
                   <div
                     class="pg-mono"
-                    style="font-size: 32px; font-weight: 700; line-height: 1"
+                    style="font-size: 28px; font-weight: 700; line-height: 1"
                     [style.color]="eventsStore.isTimerExpired() ? 'var(--pg-danger)' : 'var(--pg-accent)'"
                   >
                     {{ eventsStore.timerFormatted() }}
@@ -119,111 +132,138 @@ type EventoSubView = 'tables' | 'standings' | 'players' | 'hub';
                 </div>
               </div>
 
-              @if (eventsStore.isTimerExpired()) {
-                <div class="pg-alert-expired">00:00 — TEMPO SCADUTO · FINISCE IL TURNO ATTIVO</div>
-              }
-
-              <!-- Opponents & Play/Draw -->
-              <div class="pg-stack" style="gap: 6px">
-                @for (p of myMatch.players; track p.uid) {
-                  <div class="pg-row-between" style="padding: 6px 8px; background: var(--pg-bg); border: 1px solid var(--pg-border)">
-                    <div class="pg-row" style="gap: 8px">
-                      <strong>{{ p.nickname }}</strong>
-                      @if (p.commanderName) {
-                        <span class="pg-muted">{{ p.commanderName }}</span>
-                      }
-                      @if (p.draftSeat) {
-                        <span class="pg-badge">Seat {{ p.draftSeat }}</span>
-                      }
-                      @if (myMatch.higherSeedUid === p.uid) {
-                        <span class="pg-badge pg-badge-accent">SCEGLIE PLAY/DRAW</span>
-                      }
-                    </div>
-                    <div class="pg-pips">
-                      @for (c of p.colorIdentity ?? []; track c) {
-                        <span class="pg-pip pg-pip-{{ c }}">{{ c }}</span>
-                      }
-                    </div>
-                  </div>
+              <div class="pg-ticket-body pg-stack">
+                @if (eventsStore.isTimerExpired()) {
+                  <div class="pg-alert-expired">00:00 — TEMPO SCADUTO · FINISCE IL TURNO ATTIVO</div>
                 }
-              </div>
 
-              <!-- 2-Tap Result Reporting -->
-              @if (myMatch.status === 'confirmed') {
-                <div class="pg-badge pg-badge-success">
-                  RISULTATO CONFERMATO DAL MASTER
+                <!-- Opponents & Play/Draw -->
+                <div class="pg-stack" style="gap: 6px">
+                  @for (p of myMatch.players; track p.uid; let idx = $index) {
+                    <div class="pg-card-raised pg-row-between" style="padding: 8px 10px">
+                      <div class="pg-row" style="gap: 8px; flex-wrap: wrap">
+                        <span class="pg-mono pg-badge">{{ idx + 1 }}</span>
+                        <strong>{{ p.nickname }}</strong>
+                        @if (p.commanderName) {
+                          <span class="pg-muted">{{ p.commanderName }}</span>
+                        }
+                        @if (p.draftSeat) {
+                          <span class="pg-badge pg-badge-brass">Seat {{ p.draftSeat }}</span>
+                        }
+                        @if (myMatch.higherSeedUid === p.uid) {
+                          <span class="pg-badge pg-badge-accent">SCEGLIE PLAY/DRAW</span>
+                        }
+                      </div>
+                      <div class="pg-pips">
+                        @for (c of p.colorIdentity ?? []; track c) {
+                          <span class="pg-pip pg-pip-{{ c }}">{{ c }}</span>
+                        }
+                      </div>
+                    </div>
+                  }
                 </div>
-              } @else {
-                @if (myMatch.status === 'reported_pending') {
-                  <div class="pg-badge pg-badge-warning">
-                    PROPOSTA INVIATA — IN ATTESA CONFERMA MASTER
-                  </div>
-                }
-                @if (myMatch.matchType === 'commander_pod') {
-                  <div class="pg-stack" style="gap: 6px">
-                    <span class="pg-label">Segnala Esito Tavolo (Conferma Master)</span>
-                    <div class="pg-row" style="flex-wrap: wrap">
-                      @for (p of myMatch.players; track p.uid) {
-                        <button
-                          class="pg-btn pg-btn-sm"
-                          [class.pg-btn-accent]="myMatch.reportedProposal?.winnerUid === p.uid"
-                          (click)="reportPodWinner(ev.id, myMatch, p.uid)"
-                        >
-                          Vince {{ p.nickname }}
-                        </button>
-                      }
-                      <button
-                        class="pg-btn pg-btn-sm pg-btn-ghost"
-                        [class.pg-btn-accent]="myMatch.reportedProposal?.outcomeType === 'draw'"
-                        (click)="reportPodDraw(ev.id, myMatch)"
-                      >
-                        Pareggio (Tempo Scaduto)
-                      </button>
-                    </div>
+
+                <!-- 2-Tap Result Reporting -->
+                @if (myMatch.status === 'confirmed') {
+                  <div class="pg-badge pg-badge-success">
+                    RISULTATO CONFERMATO DAL MASTER
                   </div>
                 } @else {
-                  <!-- 1v1 Bo3 Top 8 Draft reporting -->
-                  <div class="pg-stack" style="gap: 6px">
-                    <span class="pg-label">Segnala Esito Bo3 (Top 8 Draft)</span>
-                    <div class="pg-row" style="flex-wrap: wrap">
-                      @for (p of myMatch.players; track p.uid) {
-                        <button
-                          class="pg-btn pg-btn-sm"
-                          (click)="reportBo3Winner(ev.id, myMatch, p.uid, 2, 0)"
-                        >
-                          {{ p.nickname }} 2-0
-                        </button>
+                  @if (myMatch.status === 'reported_pending') {
+                    <div class="pg-badge pg-badge-warning">
+                      PROPOSTA INVIATA — IN ATTESA CONFERMA MASTER
+                    </div>
+                  }
+                  @if (myMatch.matchType === 'commander_pod') {
+                    <div class="pg-stack" style="gap: 6px">
+                      <span class="pg-label">Segnala Esito Tavolo (Conferma Master)</span>
+                      <div class="pg-row" style="flex-wrap: wrap">
+                        @for (p of myMatch.players; track p.uid) {
+                          <button
+                            class="pg-btn pg-btn-sm"
+                            [class.pg-btn-accent]="myMatch.reportedProposal?.winnerUid === p.uid"
+                            (click)="reportPodWinner(ev.id, myMatch, p.uid)"
+                          >
+                            Vince {{ p.nickname }}
+                          </button>
+                        }
                         <button
                           class="pg-btn pg-btn-sm pg-btn-ghost"
-                          (click)="reportBo3Winner(ev.id, myMatch, p.uid, 2, 1)"
+                          [class.pg-btn-accent]="myMatch.reportedProposal?.outcomeType === 'draw'"
+                          (click)="reportPodDraw(ev.id, myMatch)"
                         >
-                          {{ p.nickname }} 2-1
+                          Pareggio (Tempo Scaduto)
                         </button>
-                      }
+                      </div>
                     </div>
-                  </div>
+                  } @else {
+                    <!-- 1v1 Bo3 Top 8 Draft reporting -->
+                    <div class="pg-stack" style="gap: 6px">
+                      <span class="pg-label">Segnala Esito Bo3 (Top 8 Draft)</span>
+                      <div class="pg-row" style="flex-wrap: wrap">
+                        @for (p of myMatch.players; track p.uid) {
+                          <button
+                            class="pg-btn pg-btn-sm"
+                            (click)="reportBo3Winner(ev.id, myMatch, p.uid, 2, 0)"
+                          >
+                            {{ p.nickname }} 2-0
+                          </button>
+                          <button
+                            class="pg-btn pg-btn-sm pg-btn-ghost"
+                            (click)="reportBo3Winner(ev.id, myMatch, p.uid, 2, 1)"
+                          >
+                            {{ p.nickname }} 2-1
+                          </button>
+                        }
+                      </div>
+                    </div>
+                  }
                 }
-              }
+              </div>
             </div>
           }
 
-          <!-- ==================== EVENT HERO & CALCETTO SIGNUP ==================== -->
-          <div class="pg-card pg-stack">
-            <div class="pg-row-between" style="flex-wrap: wrap">
-              <div>
-                <div class="pg-row" style="gap: 6px">
-                  <span class="pg-badge pg-badge-accent">{{ ev.tier.replace('_', ' ') }}</span>
-                  <span class="pg-badge">{{ ev.locationMeta.city }} · {{ ev.locationMeta.venueName }}</span>
+          <!-- ==================== TROPHY MASTHEAD & CALCETTO SIGNUP ==================== -->
+          <div class="pg-masthead pg-stack">
+            <!-- Riveted Brass Plaque Header -->
+            <div class="pg-plaque-box">
+              <div class="pg-row" style="gap: 8px; flex-wrap: wrap">
+                <strong class="pg-display" style="font-size: 13px; letter-spacing: 0.08em">
+                  PESCECANE GRAND PRIX
+                </strong>
+                <span style="font-size: 11px; font-weight: 700; text-transform: uppercase">
+                  · {{ ev.tier.replace('_', ' ') }} · BRACKET 2{{ ev.hasTop8Draft ? ' + TOP 8 DRAFT' : '' }}
+                </span>
+              </div>
+              <div class="pg-year-fraction" aria-label="20/26">
+                <span>20</span>
+                <span>26</span>
+              </div>
+            </div>
+
+            <div class="pg-row-between" style="flex-wrap: wrap; align-items: flex-start">
+              <div class="pg-row" style="gap: 12px; align-items: center">
+                <app-brand-mark [size]="44" [showLabel]="false" />
+                <div>
+                  <h1 class="pg-poster-title" style="font-size: 26px">{{ ev.title }}</h1>
+                  <div class="pg-muted" style="margin-top: 4px; font-weight: 600">
+                    {{ ev.locationMeta.city }} · {{ ev.locationMeta.venueName }}
+                  </div>
                 </div>
-                <h1 class="pg-display" style="font-size: 24px; margin-top: 6px">{{ ev.title }}</h1>
               </div>
 
-              <div style="text-align: right">
-                <div class="pg-mono" style="font-size: 22px; font-weight: 700">
-                  {{ ev.registeredCount }}{{ ev.maxCapacity ? '/' + ev.maxCapacity : '' }}
+              <div class="pg-row" style="gap: 8px">
+                <div class="pg-stat-box">
+                  <div class="pg-mono" style="font-size: 20px; font-weight: 700">
+                    {{ ev.registeredCount }}{{ ev.maxCapacity ? '/' + ev.maxCapacity : '' }}
+                  </div>
+                  <div class="pg-label">ISCRITTI</div>
                 </div>
-                <div class="pg-label">
-                  ISCRITTI · {{ ev.checkedInCount }} PRESENTI
+                <div class="pg-stat-box">
+                  <div class="pg-mono" style="font-size: 20px; font-weight: 700; color: var(--pg-accent)">
+                    {{ ev.checkedInCount }}
+                  </div>
+                  <div class="pg-label">PRESENTI</div>
                 </div>
               </div>
             </div>
@@ -391,19 +431,19 @@ type EventoSubView = 'tables' | 'standings' | 'players' | 'hub';
             }
           </div>
 
-          <!-- ==================== SUB-NAVIGATION ==================== -->
+          <!-- ==================== NUMBERED POSTER SUB-NAVIGATION ==================== -->
           <div class="pg-seg-bar">
             <button class="pg-seg-btn" [class.active]="subView() === 'tables'" (click)="setSubView('tables')">
-              Tavoli &amp; Top 8
+              01 Tavoli &amp; Top 8
             </button>
             <button class="pg-seg-btn" [class.active]="subView() === 'standings'" (click)="setSubView('standings')">
-              Classifica
+              02 Classifica
             </button>
             <button class="pg-seg-btn" [class.active]="subView() === 'players'" (click)="setSubView('players')">
-              Chi c'è ({{ ev.registeredCount }})
+              03 Chi c'è ({{ ev.registeredCount }})
             </button>
             <button class="pg-seg-btn" [class.active]="subView() === 'hub'" (click)="setSubView('hub')">
-              Hub Evento
+              04 Banchina
             </button>
           </div>
 
@@ -665,6 +705,7 @@ type EventoSubView = 'tables' | 'standings' | 'players' | 'hub';
 })
 export class EventoPage {
   readonly auth = inject(AuthStore);
+  readonly config = inject(ConfigStore);
   readonly eventsStore = inject(EventsStore);
   readonly navHistory = inject(NavigationHistoryService);
   private readonly scryfall = inject(ScryfallService);

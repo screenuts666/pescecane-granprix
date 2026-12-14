@@ -921,8 +921,8 @@ type BackofficeTab = 'regia' | 'evento' | 'regole' | 'dev';
                   [(ngModel)]="testDefaultMode"
                   (ngModelChange)="applyThemePreview(testAccentHex, testAccentName)"
                 >
-                  <option value="dark">Dark Opaco</option>
-                  <option value="light">Light Editoriale</option>
+                  <option value="light">Acciaio Squalo (Chiaro Metallico)</option>
+                  <option value="dark">Abisso Marino (Blu Profondo)</option>
                 </select>
               </div>
 
@@ -1152,9 +1152,9 @@ export class BackofficePage {
   customCardQuery = '';
   customCardReason = '';
 
-  testAccentHex = '#E63946';
-  testAccentName = 'Rosso Segnale';
-  testDefaultMode: 'dark' | 'light' = 'dark';
+  testAccentHex = '#0B3954';
+  testAccentName = 'Petrolio Pelagico';
+  testDefaultMode: 'dark' | 'light' = 'light';
 
   flagsDraft = {
     annualChampionshipEnabled: false,

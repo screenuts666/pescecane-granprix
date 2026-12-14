@@ -2,8 +2,8 @@
   "name": "Pescecane Grand Prix",
   "short_name": "Pescecane GP",
   "display": "standalone",
-  "background_color": "#0A0C0F",
-  "theme_color": "#0A0C0F",
+  "background_color": "#DFE5EC",
+  "theme_color": "#0B3954",
   "scope": "./",
   "start_url": "./",
   "icons": [

@@ -750,21 +750,21 @@ service cloud.firestore {
 
 ---
 
-## 7. Direzione Design e UX — Estetica "Pescecanosa" (Swiss Design)
+## 7. Direzione Design e UX — Identità "Acciaio Low-Poly, Petrolio Pelagico & Targa Ottone"
 
-### 7.1 Sistema Visivo e Tipografia
-- **Dark Mode Opaca Nativa (Default)** + Switch Light Mode editoriale:
-  - Ink Black: `#0A0C0F`
-  - Shark Slate (Card / Superfici): `#12161C` / `#1B212A`
-  - Steel Hairline (Bordi 1px netti): `#2A323F`
-  - Light Mode Off-White: `#F3F3EE` su inchiostro `#0E1116`
-- **Colore d'Accento Singolo + Live Tester in Dev Console**:
-  - Default iniziale: **Rosso Segnale (`#E63946`)**.
-  - Nel Backoffice (`supermaster_dev`), una sezione dedicata **"Theme & Accent Lab"** permette di provare e salvare in tempo reale su `config/theme` diversi accenti (es. Rosso Segnale, Arancio Boa, Blu Abisso, Bianco Ghiaccio, Verde Radar) con anteprima immediata su bottoni, timer e badge di tutta la PWA.
+Ispirata direttamente al trofeo fisico del **Pescecane Grand Prix** (scultura low-poly sfaccettata in alluminio spazzolato con targa ottone incisa su panno blu oceano), nettamente distinta da dashboard scure/rosse stile motorsport:
+
+### 7.1 Sistema Visivo, Materiali e Tipografia
+- **Modalità Default — `Acciaio Squalo` (Light Metallico Brutalista)** + Switch **`Abisso Marino`** (Blu Oceano Profondo, mai nero carbone):
+  - `Acciaio Squalo` (default): fondo alluminio freddo `#DFE5EC` con micro-rigatura tecnica a 45°, superfici `#F5F7FA` / `#E7EDF3`, inchiostro e bordi spessi `2px solid #081521`, ombre nette dure `4px 4px 0 #081521`.
+  - `Abisso Marino` (dark alternativo): fondo blu atlantico `#071826`, piastre petrolio `#0D2538`, bordi acciaio `#527693`, ombra netta `#030A11`.
+- **Accento Primario & Targa Ottone Trofeo**:
+  - Primario default: **Petrolio Pelagico (`#0B3954`)** (con preset testabili live nel **Theme & Accent Lab**: `Petrolio Pelagico`, `Ottone Trofeo #C8962A`, `Blu Squalo`, `Ciano Abisso`, `Arancio Boetta`, `Ardesia Corazzata`).
+  - Secondario iconico: **Ottone Targa (`#C8962A`)** con rivetti d'angolo e frazione sovrapposta `20/26` (richiamo diretto all'incisione del trofeo).
 - **Tipografia**:
-  - Display & UI: `Space Grotesk` / `Inter` (tagli netti, peso 600–700 per titoli compatti).
-  - Numeri, Timer, Tavoli, OMW% e Punti: `JetBrains Mono` con `font-variant-numeric: tabular-nums`.
-- **Divieti Assoluti**: zero effetti neon/glow/RGB, zero stili fantasy/pergamena/drago, zero copy motivazionale cringe o spam di emoji.
+  - Titoli Manifesto / Poster: `Archivo Black` uppercase compatto + `Space Grotesk` / `Inter` per UI.
+  - Numeri, Timer, Tavoli, OMW%, Frazione `20/26` e Punti: `JetBrains Mono` con `font-variant-numeric: tabular-nums`.
+- **Divieti Assoluti**: zero effetti neon/glow/RGB, zero stili fantasy/pergamena/drago, zero estetica dark-carbon/rosso F1, zero copy motivazionale cringe o spam di emoji.
 
 ### 7.2 Architettura Schermate (Mobile One-Hand & Backoffice Desktop)
 - **Bottom Tab Bar (Player)**:

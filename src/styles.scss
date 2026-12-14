@@ -1,24 +1,31 @@
 /* ==========================================================================
-   PESCECANE GRAND PRIX — SWISS EDITORIAL / MATTE SHARK DESIGN SYSTEM
-   Zero glow, zero neon, zero fantasy gradients. High contrast, sharp geometry.
+   PESCECANE GRAND PRIX — LOW-POLY SHARK STEEL, PELAGIC PETROL & BRASS PLAQUE
+   Inspired by the real 3D-printed brushed steel trophy & engraved brass plate
+   on deep ocean blue cloth. Tactile 2px borders, hard offset shadows, zero F1 dark-red.
    ========================================================================== */
 
 :root {
-  --pg-bg: #0a0c0f;
-  --pg-surface: #12161c;
-  --pg-surface-raised: #1a2029;
-  --pg-surface-hover: #212935;
-  --pg-border: #28303d;
-  --pg-border-strong: #3c4657;
-  --pg-text: #f2f4f7;
-  --pg-text-muted: #8b95a5;
-  --pg-text-dim: #646f80;
-  --pg-accent: #e63946;
+  --pg-bg: #dfe5ec;
+  --pg-bg-stripe: rgba(8, 21, 33, 0.035);
+  --pg-surface: #f5f7fa;
+  --pg-surface-raised: #e7edf3;
+  --pg-surface-hover: #dbe4ed;
+  --pg-border: #081521;
+  --pg-border-subtle: #9aa8b8;
+  --pg-border-strong: #081521;
+  --pg-shadow: #081521;
+  --pg-text: #081521;
+  --pg-text-muted: #3b4f63;
+  --pg-text-dim: #5c7084;
+  --pg-accent: #0b3954;
   --pg-accent-contrast: #ffffff;
-  --pg-success: #10b981;
-  --pg-warning: #f59e0b;
-  --pg-danger: #ef4444;
-  --pg-radius: 2px;
+  --pg-plaque: #c8962a;
+  --pg-plaque-light: #e0b24d;
+  --pg-plaque-ink: #081521;
+  --pg-success: #047857;
+  --pg-warning: #b45309;
+  --pg-danger: #b91c1c;
+  --pg-radius: 0px;
 
   --ion-font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --ion-background-color: var(--pg-bg);
@@ -34,19 +41,25 @@
   --ion-color-primary-contrast: var(--pg-accent-contrast);
 }
 
-[data-theme='light'] {
-  --pg-bg: #f3f3ee;
-  --pg-surface: #ffffff;
-  --pg-surface-raised: #eaeae3;
-  --pg-surface-hover: #e1e1d8;
-  --pg-border: #cfd4dc;
-  --pg-border-strong: #9ca5b3;
-  --pg-text: #0c0f14;
-  --pg-text-muted: #4b5563;
-  --pg-text-dim: #6b7280;
-  --pg-success: #059669;
-  --pg-warning: #d97706;
-  --pg-danger: #dc2626;
+[data-theme='dark'] {
+  --pg-bg: #071826;
+  --pg-bg-stripe: rgba(255, 255, 255, 0.025);
+  --pg-surface: #0d2538;
+  --pg-surface-raised: #13324a;
+  --pg-surface-hover: #1a405e;
+  --pg-border: #527693;
+  --pg-border-subtle: #24455f;
+  --pg-border-strong: #7fa2bd;
+  --pg-shadow: #030a11;
+  --pg-text: #f0f5fa;
+  --pg-text-muted: #9eb8cf;
+  --pg-text-dim: #7393ae;
+  --pg-plaque: #d4a234;
+  --pg-plaque-light: #ecc15b;
+  --pg-plaque-ink: #081521;
+  --pg-success: #10b981;
+  --pg-warning: #f59e0b;
+  --pg-danger: #f87171;
 }
 
 * {
@@ -72,29 +85,49 @@ h4,
   margin: 0;
 }
 
+.pg-poster-title {
+  font-family: 'Archivo Black', 'Space Grotesk', sans-serif;
+  text-transform: uppercase;
+  letter-spacing: -0.02em;
+  line-height: 0.96;
+  margin: 0;
+}
+
 .pg-mono {
   font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
   font-variant-numeric: tabular-nums;
 }
 
-/* Ionic clean overrides */
+/* Brushed steel / pelagic background texture */
 ion-content {
   --background: var(--pg-bg);
   --color: var(--pg-text);
+}
+
+ion-content::part(background) {
+  background-color: var(--pg-bg);
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent,
+    transparent 10px,
+    var(--pg-bg-stripe) 10px,
+    var(--pg-bg-stripe) 11px
+  );
 }
 
 ion-header ion-toolbar {
   --background: var(--pg-surface);
   --color: var(--pg-text);
   --border-color: var(--pg-border);
-  --border-width: 0 0 1px 0;
-  --min-height: 52px;
+  --border-width: 0 0 2px 0;
+  --min-height: 54px;
 }
 
 ion-tab-bar {
   --background: var(--pg-surface);
-  --border: 1px solid var(--pg-border);
-  height: 58px;
+  --border: 2px solid var(--pg-border);
+  border-top: 2px solid var(--pg-border);
+  height: 60px;
 }
 
 ion-tab-button {
@@ -102,20 +135,24 @@ ion-tab-button {
   --color-selected: var(--pg-accent);
   font-family: 'Space Grotesk', sans-serif;
   font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.03em;
+  font-weight: 700;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
+}
+
+ion-tab-button.tab-selected {
+  box-shadow: inset 0 4px 0 var(--pg-accent);
 }
 
 ion-modal {
   --background: var(--pg-surface);
-  --border-radius: 2px;
+  --border-radius: 0px;
 }
 
-/* Swiss Layout Primitives */
+/* Layout Containers */
 .pg-container {
   width: 100%;
-  max-width: 1180px;
+  max-width: 1140px;
   margin: 0 auto;
   padding: 14px;
 }
@@ -123,7 +160,7 @@ ion-modal {
 .pg-stack {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
 }
 
 .pg-row {
@@ -142,7 +179,7 @@ ion-modal {
 .pg-grid-2 {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 12px;
+  gap: 14px;
 }
 
 .pg-grid-3 {
@@ -163,26 +200,107 @@ ion-modal {
   }
 }
 
+/* Brutalist Shark Steel Cards */
 .pg-card {
   background: var(--pg-surface);
-  border: 1px solid var(--pg-border);
+  border: 2px solid var(--pg-border);
   border-radius: var(--pg-radius);
+  box-shadow: 4px 4px 0 var(--pg-shadow);
   padding: 14px;
 }
 
 .pg-card-raised {
   background: var(--pg-surface-raised);
-  border: 1px solid var(--pg-border-strong);
+  border: 1.5px solid var(--pg-border);
   border-radius: var(--pg-radius);
-  padding: 14px;
+  padding: 12px;
 }
 
 .pg-card-accent {
   background: var(--pg-surface);
-  border: 1px solid var(--pg-border);
-  border-left: 4px solid var(--pg-accent);
+  border: 2px solid var(--pg-border);
+  border-top: 6px solid var(--pg-accent);
+  box-shadow: 4px 4px 0 var(--pg-shadow);
   border-radius: var(--pg-radius);
   padding: 14px;
+}
+
+/* Chamfered Poster Masthead */
+.pg-masthead {
+  background: var(--pg-surface);
+  border: 2px solid var(--pg-border);
+  box-shadow: 5px 5px 0 var(--pg-shadow);
+  padding: 16px;
+  position: relative;
+}
+
+/* Riveted Brass Trophy Plaque */
+.pg-plaque-box {
+  background: linear-gradient(135deg, var(--pg-plaque-light) 0%, var(--pg-plaque) 100%);
+  color: var(--pg-plaque-ink);
+  border: 2px solid var(--pg-border);
+  padding: 8px 14px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  box-shadow: 2px 2px 0 var(--pg-shadow);
+}
+
+.pg-plaque-box::before,
+.pg-plaque-box::after {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--pg-plaque-ink);
+  flex-shrink: 0;
+}
+
+.pg-year-fraction {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 0.95;
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 700;
+  font-size: 12px;
+  padding-left: 10px;
+  border-left: 1.5px solid var(--pg-plaque-ink);
+}
+
+.pg-year-fraction span:first-child {
+  border-bottom: 1.5px solid var(--pg-plaque-ink);
+  padding-bottom: 1px;
+}
+
+/* Match Slip / Table Ticket */
+.pg-ticket {
+  background: var(--pg-surface);
+  border: 2px solid var(--pg-border);
+  box-shadow: 5px 5px 0 var(--pg-shadow);
+  overflow: hidden;
+}
+
+.pg-ticket-head {
+  background: var(--pg-accent);
+  color: var(--pg-accent-contrast);
+  padding: 12px 14px;
+  border-bottom: 2px dashed var(--pg-border);
+}
+
+.pg-ticket-body {
+  padding: 14px;
+}
+
+/* Stat Stamp Boxes */
+.pg-stat-box {
+  border: 2px solid var(--pg-border);
+  background: var(--pg-surface-raised);
+  padding: 8px 10px;
+  text-align: center;
+  min-width: 82px;
 }
 
 .pg-label {
@@ -200,13 +318,13 @@ ion-modal {
 }
 
 .pg-divider {
-  height: 1px;
-  background: var(--pg-border);
+  height: 2px;
+  background: var(--pg-border-subtle);
   width: 100%;
   margin: 10px 0;
 }
 
-/* Sharp Buttons */
+/* Tactile Press Buttons */
 .pg-btn {
   display: inline-flex;
   align-items: center;
@@ -215,48 +333,64 @@ ion-modal {
   min-height: 40px;
   padding: 8px 14px;
   border-radius: var(--pg-radius);
-  border: 1px solid var(--pg-border-strong);
-  background: var(--pg-surface-raised);
+  border: 2px solid var(--pg-border);
+  background: var(--pg-surface);
   color: var(--pg-text);
+  box-shadow: 2px 2px 0 var(--pg-shadow);
   font-family: 'Space Grotesk', sans-serif;
   font-size: 13px;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
+  text-decoration: none;
   cursor: pointer;
-  transition: background-color 120ms ease, border-color 120ms ease;
+  transition: transform 80ms ease, box-shadow 80ms ease, background-color 120ms ease;
 }
 
 .pg-btn:hover:not(:disabled) {
   background: var(--pg-surface-hover);
 }
 
+.pg-btn:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 0 0 0 var(--pg-shadow);
+}
+
 .pg-btn:disabled {
   opacity: 0.45;
   cursor: not-allowed;
+  box-shadow: none;
 }
 
 .pg-btn-accent {
   background: var(--pg-accent);
-  border-color: var(--pg-accent);
+  border-color: var(--pg-border);
   color: var(--pg-accent-contrast);
 }
 
 .pg-btn-accent:hover:not(:disabled) {
-  filter: brightness(0.92);
+  filter: brightness(1.08);
   background: var(--pg-accent);
 }
 
+.pg-btn-brass {
+  background: var(--pg-plaque);
+  border-color: var(--pg-border);
+  color: var(--pg-plaque-ink);
+}
+
 .pg-btn-ghost {
-  background: transparent;
+  background: var(--pg-surface-raised);
   border-color: var(--pg-border);
   color: var(--pg-text);
+  box-shadow: none;
 }
 
 .pg-btn-danger {
-  background: transparent;
+  background: var(--pg-surface);
   border-color: var(--pg-danger);
   color: var(--pg-danger);
+  box-shadow: 2px 2px 0 var(--pg-danger);
 }
 
 .pg-btn-sm {
@@ -274,11 +408,11 @@ ion-modal {
 .pg-select,
 .pg-textarea {
   width: 100%;
-  background: var(--pg-bg);
+  background: var(--pg-surface);
   color: var(--pg-text);
-  border: 1px solid var(--pg-border-strong);
+  border: 2px solid var(--pg-border);
   border-radius: var(--pg-radius);
-  padding: 10px 12px;
+  padding: 9px 11px;
   font-family: inherit;
   font-size: 14px;
   outline: none;
@@ -288,6 +422,7 @@ ion-modal {
 .pg-select:focus,
 .pg-textarea:focus {
   border-color: var(--pg-accent);
+  box-shadow: inset 3px 0 0 var(--pg-accent);
 }
 
 .pg-field {
@@ -296,48 +431,54 @@ ion-modal {
   gap: 5px;
 }
 
-/* Badges & Tags */
+/* Stamps & Badges */
 .pg-badge {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   padding: 2px 7px;
   border-radius: var(--pg-radius);
-  border: 1px solid var(--pg-border-strong);
+  border: 1.5px solid var(--pg-border);
   background: var(--pg-surface-raised);
   color: var(--pg-text);
   font-family: 'JetBrains Mono', monospace;
   font-size: 11px;
-  font-weight: 600;
+  font-weight: 700;
   text-transform: uppercase;
   white-space: nowrap;
 }
 
 .pg-badge-accent {
   background: var(--pg-accent);
-  border-color: var(--pg-accent);
+  border-color: var(--pg-border);
   color: var(--pg-accent-contrast);
+}
+
+.pg-badge-brass {
+  background: var(--pg-plaque);
+  border-color: var(--pg-border);
+  color: var(--pg-plaque-ink);
 }
 
 .pg-badge-success {
   border-color: var(--pg-success);
   color: var(--pg-success);
-  background: transparent;
+  background: var(--pg-surface);
 }
 
 .pg-badge-warning {
   border-color: var(--pg-warning);
   color: var(--pg-warning);
-  background: transparent;
+  background: var(--pg-surface);
 }
 
 .pg-badge-danger {
   border-color: var(--pg-danger);
   color: var(--pg-danger);
-  background: transparent;
+  background: var(--pg-surface);
 }
 
-/* Geometric MTG Color Identity Pips (Zero clipart) */
+/* Geometric MTG Color Identity Pips */
 .pg-pips {
   display: inline-flex;
   align-items: center;
@@ -348,28 +489,29 @@ ion-modal {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 18px;
-  height: 18px;
-  border-radius: 1px;
+  width: 19px;
+  height: 19px;
+  border-radius: 0;
   font-family: 'JetBrains Mono', monospace;
   font-size: 10px;
   font-weight: 700;
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  border: 1.5px solid var(--pg-border);
 }
 
-.pg-pip-W { background: #e8e4d5; color: #111418; }
+.pg-pip-W { background: #f2efe4; color: #081521; }
 .pg-pip-U { background: #1d6496; color: #ffffff; }
-.pg-pip-B { background: #1b1d22; color: #e2e8f0; border-color: #4b5563; }
-.pg-pip-R { background: #b93829; color: #ffffff; }
-.pg-pip-G { background: #266a42; color: #ffffff; }
-.pg-pip-C { background: #64748b; color: #ffffff; }
+.pg-pip-B { background: #1a1f26; color: #f0f5fa; }
+.pg-pip-R { background: #c2412d; color: #ffffff; }
+.pg-pip-G { background: #1e6b43; color: #ffffff; }
+.pg-pip-C { background: #738294; color: #ffffff; }
 
-/* Swiss Data Tables */
+/* Brutalist Data Tables */
 .pg-table-wrap {
   width: 100%;
   overflow-x: auto;
-  border: 1px solid var(--pg-border);
+  border: 2px solid var(--pg-border);
   border-radius: var(--pg-radius);
+  background: var(--pg-surface);
 }
 
 .pg-table {
@@ -382,19 +524,19 @@ ion-modal {
   text-align: left;
   padding: 9px 10px;
   background: var(--pg-surface-raised);
-  border-bottom: 1px solid var(--pg-border-strong);
+  border-bottom: 2px solid var(--pg-border);
   font-family: 'Space Grotesk', sans-serif;
   font-size: 11px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: var(--pg-text-muted);
+  color: var(--pg-text);
   white-space: nowrap;
 }
 
 .pg-table td {
   padding: 9px 10px;
-  border-bottom: 1px solid var(--pg-border);
+  border-bottom: 1px solid var(--pg-border-subtle);
   vertical-align: middle;
 }
 
@@ -403,23 +545,24 @@ ion-modal {
 }
 
 .pg-table tr.pg-cut-line td {
-  border-bottom: 2px dashed var(--pg-accent);
+  border-bottom: 3px dashed var(--pg-plaque);
 }
 
-/* Segmented Tabs (Custom Swiss Bar) */
+/* Segmented / Index Bar */
 .pg-seg-bar {
   display: flex;
-  border: 1px solid var(--pg-border-strong);
+  border: 2px solid var(--pg-border);
   border-radius: var(--pg-radius);
+  box-shadow: 3px 3px 0 var(--pg-shadow);
   overflow-x: auto;
   background: var(--pg-surface);
 }
 
 .pg-seg-btn {
   flex: 1 0 auto;
-  padding: 9px 12px;
+  padding: 10px 12px;
   border: none;
-  border-right: 1px solid var(--pg-border);
+  border-right: 2px solid var(--pg-border);
   background: transparent;
   color: var(--pg-text-muted);
   font-family: 'Space Grotesk', sans-serif;
@@ -443,6 +586,7 @@ ion-modal {
   background: var(--pg-danger);
   color: #ffffff;
   padding: 8px 12px;
+  border: 2px solid var(--pg-border);
   font-family: 'JetBrains Mono', monospace;
   font-weight: 700;
   font-size: 12px;

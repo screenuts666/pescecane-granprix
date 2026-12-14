@@ -47,6 +47,7 @@ export interface ThemePreset {
 }
 
 export interface ThemeConfigDoc {
+  schemaVersion?: number;
   defaultMode: 'dark' | 'light';
   accentColorHex: string;
   accentPresetName: string;
