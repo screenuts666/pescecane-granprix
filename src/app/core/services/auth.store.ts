@@ -3,9 +3,11 @@ import {
   GoogleAuthProvider,
   User,
   createUserWithEmailAndPassword,
+  getRedirectResult,
   onAuthStateChanged,
   signInWithEmailAndPassword,
   signInWithPopup,
+  signInWithRedirect,
   signOut,
   updateProfile,
 } from 'firebase/auth';
@@ -71,6 +73,15 @@ export class AuthStore {
   });
 
   constructor() {
+    if (typeof window !== 'undefined') {
+      void getRedirectResult(this.auth).catch((err: unknown) => {
+        const msg = this.formatError(err);
+        if (msg) {
+          this.authError.set(msg);
+        }
+      });
+    }
+
     onAuthStateChanged(this.auth, async (user) => {
       this.firebaseUser.set(user);
       this.cleanupUserDocListener();
@@ -120,7 +131,19 @@ export class AuthStore {
       provider.setCustomParameters({ prompt: 'select_account' });
       await signInWithPopup(this.auth, provider);
     } catch (err: unknown) {
-      this.authError.set(this.formatError(err));
+      const code = this.extractAuthCode(err);
+      if (code === 'auth/popup-blocked') {
+        try {
+          const provider = new GoogleAuthProvider();
+          provider.setCustomParameters({ prompt: 'select_account' });
+          await signInWithRedirect(this.auth, provider);
+          return;
+        } catch (redirectErr: unknown) {
+          this.authError.set(this.formatError(redirectErr));
+        }
+      } else {
+        this.authError.set(this.formatError(err));
+      }
     } finally {
       this.busy.set(false);
     }
@@ -239,7 +262,34 @@ export class AuthStore {
     }
   }
 
+  private extractAuthCode(err: unknown): string | null {
+    if (err && typeof err === 'object' && 'code' in err) {
+      return String((err as { code: unknown }).code);
+    }
+    return null;
+  }
+
   private formatError(err: unknown): string {
+    const code = this.extractAuthCode(err);
+    switch (code) {
+      case 'auth/popup-closed-by-user':
+      case 'auth/cancelled-popup-request':
+        return 'Accesso Google annullato prima del completamento.';
+      case 'auth/unauthorized-domain':
+        return 'Dominio non autorizzato in Firebase Auth: verifica gli Authorized Domains del progetto.';
+      case 'auth/invalid-credential':
+      case 'auth/wrong-password':
+      case 'auth/user-not-found':
+        return 'Email o password non validi.';
+      case 'auth/email-already-in-use':
+        return 'Esiste già un account registrato con questa email.';
+      case 'auth/weak-password':
+        return 'Password troppo debole (minimo 6 caratteri).';
+      case 'auth/network-request-failed':
+        return 'Errore di rete durante la connessione a Firebase Auth.';
+      default:
+        break;
+    }
     if (err && typeof err === 'object' && 'message' in err) {
       return String((err as { message: unknown }).message);
     }

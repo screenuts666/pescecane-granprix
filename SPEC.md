@@ -562,7 +562,8 @@ service cloud.firestore {
 
       function isBootstrapSupermaster() {
         return isSignedIn()
-          && request.auth.token.email == 'giradischi666@gmail.com';
+          && 'email' in request.auth.token
+          && request.auth.token.email.lower() == 'giradischi666@gmail.com';
       }
 
       function isSupermaster() {
@@ -807,3 +808,24 @@ Ogni milestone corrisponderà a uno o più commit atomici (Conventional Commits)
 6. **M6 — Motore Torneo Commander & Top 8 Draft**: algoritmo pod 4p/3p + pairing Svizzero anti-rematch con editor manuale, timer sincronizzato `targetEndAt`, flusso segnalazione/conferma risultati, classifica con OMW% (floor 25%), cut e bracket Top 8 Booster/Chaos Draft incrociato.
 7. **M7 — Modulo Limited Standalone, Ledger Campionato Nascosto & Dual-Env Deploy**: gestione Draft standalone (Svizzera Bo3 o Elim. Diretta), scrittura automatica su `championship_ledger` a fine evento, UI Campionato (Commander/Limited separati + filtri territoriali) protetta da flag, test unitari sugli algoritmi di pairing/tie-breaker, build produzione e deploy dual-environment (`DEV` + `PROD`).
 8. **Fase 3 — Hardening Navigazione Stateful, Test & Rilascio**: implementazione `NavigationHistoryService`, `BackButtonComponent`, `ScrollMemoryDirective`, sync query params su tutte le 6 pagine, guardie asincrone + `returnUrl` post-login, suite Vitest dedicata e rilascio su `pescecane-granprix-dev.web.app` e `pescecane-granprix.web.app`.
+
+---
+
+## 9. Architettura Dual-Environment, Git Flow (`dev` / `main`) & Pipeline di Deploy
+
+### 9.1 Isolamento Ambienti (`DEV` vs `PROD`)
+- **Unico progetto Firebase (`pescecane-granprix`)** con due siti Hosting dedicati (`.firebaserc`):
+  - Target `dev` → `https://pescecane-granprix-dev.web.app` (config Angular `staging`, `src/environments/environment.dev.ts`, Firestore `/environments/dev/...`).
+  - Target `prod` → `https://pescecane-granprix.web.app` (config Angular `production`, `src/environments/environment.ts`, Firestore `/environments/prod/...`).
+- **Domini Autorizzati Firebase Auth**: `localhost`, `pescecane-granprix.web.app`, `pescecane-granprix.firebaseapp.com`, `pescecane-granprix-dev.web.app`, `pescecane-granprix-dev.firebaseapp.com`.
+- **Protezione Popup OAuth & Service Worker PWA (`firebase.json` + `ngsw-config.json`)**:
+  - Header `Cross-Origin-Opener-Policy: same-origin-allow-popups` su `**` (compatibile con `signInWithPopup` Google senza warning COOP, con fallback automatico a `signInWithRedirect` in `AuthStore` se il browser blocca i popup).
+  - Header `Cache-Control: no-cache, no-store, must-revalidate` su `index.html`, `ngsw.json`, `ngsw-worker.js`, `safety-worker.js` e `manifest.webmanifest`, unito a `max-age=31536000, immutable` sui chunk con hash.
+  - `ngsw-config.json` esclude `/__*` e file con estensione dai fallback di navigazione SPA.
+
+### 9.2 Workflow Git & Runner di Rilascio
+- **Branch `dev`**: sviluppo ordinario, test in sandbox e preview su `pescecane-granprix-dev.web.app`.
+- **Branch `main`**: rilasci ufficiali verificati su `pescecane-granprix.web.app`.
+- **Normalizzazione Line Ending (`.gitattributes`)**: LF forzato sui file testuali e flag `binary` per asset grafici/iconografici.
+- **Script `scripts/deploy.mjs`**: gestisce `deploy:rules`, `deploy:dev`, `deploy:prod` e `deploy:both` imponendo commit puliti prima di `PROD` e rieseguendo i test Vitest prima dei build.
+- **CI/CD (`.github/workflows/ci-deploy.yml`)**: esegue `test:ci`, `build:dev` e `build:prod` su ogni PR/push verso `dev` o `main`, con deploy automatico opzionale su Firebase Hosting quando è configurato il secret `FIREBASE_SERVICE_ACCOUNT_PESCECANE_GRANPRIX`.

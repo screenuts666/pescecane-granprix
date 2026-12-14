@@ -1,0 +1,76 @@
+name: CI & Dual-Env Deploy
+
+on:
+  push:
+    branches:
+      - main
+      - dev
+  pull_request:
+    branches:
+      - main
+      - dev
+
+jobs:
+  verify-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run Vitest unit suite
+        run: npm run test:ci
+
+      - name: Build DEV bundle (staging)
+        run: npm run build:dev
+
+      - name: Build PROD bundle (production)
+        run: npm run build:prod
+
+      - name: Upload DEV build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-pescecane-gp-dev
+          path: dist/pescecane-gp-dev/browser
+
+      - name: Upload PROD build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-pescecane-gp-prod
+          path: dist/pescecane-gp-prod/browser
+
+      - name: Write temporary GCP credentials when configured
+        if: github.event_name == 'push'
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_PESCECANE_GRANPRIX }}
+        run: |
+          if [ -n "$FIREBASE_SERVICE_ACCOUNT" ]; then
+            printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "${{ runner.temp }}/firebase-sa.json"
+            echo "HAS_SA=true" >> "$GITHUB_ENV"
+          else
+            echo "HAS_SA=false" >> "$GITHUB_ENV"
+          fi
+
+      - name: Deploy DEV on push to dev branch
+        if: github.event_name == 'push' && github.ref == 'refs/heads/dev' && env.HAS_SA == 'true'
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
+        run: npx firebase-tools deploy --only firestore:rules,firestore:indexes,hosting:dev --project pescecane-granprix --non-interactive
+
+      - name: Deploy PROD on push to main branch
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && env.HAS_SA == 'true'
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
+        run: npx firebase-tools deploy --only firestore:rules,firestore:indexes,hosting:prod --project pescecane-granprix --non-interactive
+
+      - name: Cleanup temporary credentials
+        if: always()
+        run: rm -f "${{ runner.temp }}/firebase-sa.json"

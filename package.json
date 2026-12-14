@@ -4,15 +4,18 @@
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
+    "start:prod": "ng serve --configuration production",
     "build": "ng build",
     "build:prod": "ng build --configuration production",
     "build:dev": "ng build --configuration staging",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
-    "deploy:rules": "firebase deploy --only firestore:rules,firestore:indexes --project pescecane-granprix",
-    "deploy:dev": "npm run build:dev && firebase deploy --only hosting:dev --project pescecane-granprix",
-    "deploy:prod": "npm run build:prod && firebase deploy --only hosting:prod --project pescecane-granprix",
-    "deploy:all": "npm run build:dev && npm run build:prod && firebase deploy --only firestore:rules,firestore:indexes,hosting:dev,hosting:prod --project pescecane-granprix"
+    "test:ci": "ng test --watch=false",
+    "deploy:rules": "node scripts/deploy.mjs rules",
+    "deploy:dev": "node scripts/deploy.mjs dev",
+    "deploy:prod": "node scripts/deploy.mjs prod",
+    "deploy:both": "node scripts/deploy.mjs both",
+    "deploy:all": "node scripts/deploy.mjs both"
   },
   "private": true,
   "packageManager": "npm@11.16.0",
