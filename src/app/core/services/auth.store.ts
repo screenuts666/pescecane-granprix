@@ -30,6 +30,7 @@ export class AuthStore {
   private readonly auth = getFirebaseAuth();
   private readonly db = getFirebaseDb();
   private userDocUnsub: Unsubscribe | null = null;
+  private initResolvers: Array<() => void> = [];
 
   readonly firebaseUser = signal<User | null>(null);
   readonly userDoc = signal<UserDoc | null>(null);
@@ -79,13 +80,30 @@ export class AuthStore {
 
       if (!user) {
         this.userDoc.set(null);
-        this.initialized.set(true);
+        this.markInitialized();
         return;
       }
 
       await this.ensureUserDocument(user);
       this.subscribeToUserDoc(user.uid);
-      this.initialized.set(true);
+      this.markInitialized();
+    });
+  }
+
+  private markInitialized(): void {
+    this.initialized.set(true);
+    for (const resolve of this.initResolvers) {
+      resolve();
+    }
+    this.initResolvers = [];
+  }
+
+  whenInitialized(): Promise<void> {
+    if (this.initialized()) {
+      return Promise.resolve();
+    }
+    return new Promise((resolve) => {
+      this.initResolvers.push(resolve);
     });
   }
 

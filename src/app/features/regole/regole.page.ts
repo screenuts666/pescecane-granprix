@@ -1,6 +1,9 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router } from '@angular/router';
 import {
+  IonButtons,
   IonContent,
   IonHeader,
   IonIcon,
@@ -10,7 +13,9 @@ import {
 import { BanCardStatus, BanlistCardDoc } from '../../core/models/firestore.models';
 import { BanlistStore } from '../../core/services/banlist.store';
 import { ConfigStore } from '../../core/services/config.store';
+import { BackButtonComponent } from '../../shared/back-button.component';
 import { BrandMarkComponent } from '../../shared/brand-mark.component';
+import { ScrollMemoryDirective } from '../../shared/scroll-memory.directive';
 
 type BanFilter = 'all' | BanCardStatus | 'new_only';
 
@@ -22,20 +27,26 @@ type BanFilter = 'all' | BanCardStatus | 'new_only';
     IonHeader,
     IonToolbar,
     IonTitle,
+    IonButtons,
     IonContent,
     IonIcon,
     BrandMarkComponent,
+    BackButtonComponent,
+    ScrollMemoryDirective,
   ],
   template: `
     <ion-header>
       <ion-toolbar>
+        <ion-buttons slot="start">
+          <app-back-button />
+        </ion-buttons>
         <ion-title>
           <app-brand-mark [size]="20" />
         </ion-title>
       </ion-toolbar>
     </ion-header>
 
-    <ion-content>
+    <ion-content appScrollMemory>
       <div class="pg-container pg-stack">
         <!-- Header & Timestamp -->
         <div class="pg-card pg-card-accent pg-stack">
@@ -61,14 +72,14 @@ type BanFilter = 'all' | BanCardStatus | 'new_only';
             <button
               class="pg-seg-btn"
               [class.active]="activeTab() === 'rules'"
-              (click)="activeTab.set('rules')"
+              (click)="setActiveTab('rules')"
             >
               Regolamento &amp; Bracket 2
             </button>
             <button
               class="pg-seg-btn"
               [class.active]="activeTab() === 'banlist'"
-              (click)="activeTab.set('banlist')"
+              (click)="setActiveTab('banlist')"
             >
               Banlist &amp; Game Changers ({{ banlist.cards().length }})
             </button>
@@ -160,39 +171,39 @@ type BanFilter = 'all' | BanCardStatus | 'new_only';
                 type="search"
                 placeholder="Cerca una carta (es. Rhystic Study, Mana Crypt, Demonic Tutor)..."
                 [ngModel]="searchTerm()"
-                (ngModelChange)="searchTerm.set($event)"
+                (ngModelChange)="setSearchTerm($event)"
               />
             </div>
 
             <div class="pg-seg-bar">
-              <button class="pg-seg-btn" [class.active]="filter() === 'all'" (click)="filter.set('all')">
+              <button class="pg-seg-btn" [class.active]="filter() === 'all'" (click)="setFilter('all')">
                 Tutte
               </button>
               <button
                 class="pg-seg-btn"
                 [class.active]="filter() === 'banned_wotc'"
-                (click)="filter.set('banned_wotc')"
+                (click)="setFilter('banned_wotc')"
               >
                 Ban WotC
               </button>
               <button
                 class="pg-seg-btn"
                 [class.active]="filter() === 'game_changer'"
-                (click)="filter.set('game_changer')"
+                (click)="setFilter('game_changer')"
               >
                 Game Changers
               </button>
               <button
                 class="pg-seg-btn"
                 [class.active]="filter() === 'banned_pescecane'"
-                (click)="filter.set('banned_pescecane')"
+                (click)="setFilter('banned_pescecane')"
               >
                 Ban Pescecane
               </button>
               <button
                 class="pg-seg-btn"
                 [class.active]="filter() === 'unbanned_pescecane'"
-                (click)="filter.set('unbanned_pescecane')"
+                (click)="setFilter('unbanned_pescecane')"
               >
                 Unban
               </button>
@@ -200,7 +211,7 @@ type BanFilter = 'all' | BanCardStatus | 'new_only';
                 <button
                   class="pg-seg-btn"
                   [class.active]="filter() === 'new_only'"
-                  (click)="filter.set('new_only')"
+                  (click)="setFilter('new_only')"
                 >
                   NEW
                 </button>
@@ -219,7 +230,7 @@ type BanFilter = 'all' | BanCardStatus | 'new_only';
                 <div class="pg-stack" style="flex: 1; gap: 6px">
                   <div class="pg-row-between">
                     <strong class="pg-display">{{ preview.name }}</strong>
-                    <button class="pg-btn pg-btn-sm pg-btn-ghost" (click)="selectedCard.set(null)">
+                    <button class="pg-btn pg-btn-sm pg-btn-ghost" (click)="selectCard(null)">
                       Chiudi
                     </button>
                   </div>
@@ -240,7 +251,7 @@ type BanFilter = 'all' | BanCardStatus | 'new_only';
                 </thead>
                 <tbody>
                   @for (card of filteredCards(); track card.oracleId) {
-                    <tr (click)="selectedCard.set(card)" style="cursor: pointer">
+                    <tr (click)="selectCard(card)" style="cursor: pointer">
                       <td>
                         <div class="pg-row" style="gap: 6px">
                           <strong>{{ card.name }}</strong>
@@ -283,12 +294,67 @@ type BanFilter = 'all' | BanCardStatus | 'new_only';
 })
 export class RegolePage {
   private readonly config = inject(ConfigStore);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   readonly banlist = inject(BanlistStore);
 
-  readonly activeTab = signal<'rules' | 'banlist'>('rules');
-  readonly searchTerm = signal<string>('');
-  readonly filter = signal<BanFilter>('all');
-  readonly selectedCard = signal<BanlistCardDoc | null>(null);
+  private readonly queryParams = toSignal(this.route.queryParamMap);
+
+  readonly activeTab = computed<'rules' | 'banlist'>(() =>
+    this.queryParams()?.get('tab') === 'banlist' ? 'banlist' : 'rules',
+  );
+  readonly searchTerm = computed<string>(() => this.queryParams()?.get('q') ?? '');
+  readonly filter = computed<BanFilter>(() => {
+    const f = this.queryParams()?.get('filter');
+    if (
+      f === 'banned_wotc' ||
+      f === 'game_changer' ||
+      f === 'banned_pescecane' ||
+      f === 'unbanned_pescecane' ||
+      f === 'new_only'
+    ) {
+      return f;
+    }
+    return 'all';
+  });
+  readonly selectedCard = computed<BanlistCardDoc | null>(() => {
+    const cardId = this.queryParams()?.get('card');
+    if (!cardId) return null;
+    return this.banlist.cards().find((c) => c.oracleId === cardId) ?? null;
+  });
+
+  setActiveTab(tab: 'rules' | 'banlist'): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { tab: tab === 'rules' ? null : tab },
+      queryParamsHandling: 'merge',
+    });
+  }
+
+  setFilter(f: BanFilter): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { filter: f === 'all' ? null : f },
+      queryParamsHandling: 'merge',
+    });
+  }
+
+  setSearchTerm(q: string): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { q: q.trim() ? q : null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  }
+
+  selectCard(card: BanlistCardDoc | null): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { card: card ? card.oracleId : null },
+      queryParamsHandling: 'merge',
+    });
+  }
 
   readonly rules = this.config.rulesConfig;
 

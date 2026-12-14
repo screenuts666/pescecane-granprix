@@ -1,6 +1,7 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   IonButtons,
   IonContent,
@@ -12,7 +13,10 @@ import {
 import { EventDoc, MatchDoc } from '../../core/models/firestore.models';
 import { AuthStore } from '../../core/services/auth.store';
 import { EventsStore } from '../../core/services/events.store';
+import { NavigationHistoryService } from '../../core/services/navigation-history.service';
+import { BackButtonComponent } from '../../shared/back-button.component';
 import { BrandMarkComponent } from '../../shared/brand-mark.component';
+import { ScrollMemoryDirective } from '../../shared/scroll-memory.directive';
 
 @Component({
   selector: 'app-limited-page',
@@ -27,10 +31,15 @@ import { BrandMarkComponent } from '../../shared/brand-mark.component';
     IonContent,
     IonIcon,
     BrandMarkComponent,
+    BackButtonComponent,
+    ScrollMemoryDirective,
   ],
   template: `
     <ion-header>
       <ion-toolbar>
+        <ion-buttons slot="start">
+          <app-back-button />
+        </ion-buttons>
         <ion-title>
           <app-brand-mark [size]="20" />
         </ion-title>
@@ -42,7 +51,7 @@ import { BrandMarkComponent } from '../../shared/brand-mark.component';
       </ion-toolbar>
     </ion-header>
 
-    <ion-content>
+    <ion-content appScrollMemory>
       <div class="pg-container pg-stack">
         <div class="pg-card pg-card-accent pg-stack">
           <div class="pg-row-between" style="flex-wrap: wrap">
@@ -167,7 +176,11 @@ import { BrandMarkComponent } from '../../shared/brand-mark.component';
                 </button>
               }
             } @else {
-              <a class="pg-btn pg-btn-accent pg-btn-block" routerLink="/tabs/profilo">
+              <a
+                class="pg-btn pg-btn-accent pg-btn-block"
+                [routerLink]="['/tabs/profilo']"
+                [queryParams]="{ returnUrl: navHistory.currentUrl() }"
+              >
                 Accedi per iscriverti al Draft
               </a>
             }
@@ -244,11 +257,31 @@ import { BrandMarkComponent } from '../../shared/brand-mark.component';
 export class LimitedPage {
   readonly auth = inject(AuthStore);
   readonly eventsStore = inject(EventsStore);
+  readonly navHistory = inject(NavigationHistoryService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+
+  private readonly queryParams = toSignal(this.route.queryParamMap);
+
+  constructor() {
+    effect(() => {
+      const evId = this.queryParams()?.get('event');
+      if (evId && evId !== this.eventsStore.selectedEventId()) {
+        this.eventsStore.selectEvent(evId);
+      }
+    });
+  }
 
   readonly selectedLimited = computed<EventDoc | null>(() => {
+    const paramId = this.queryParams()?.get('event');
+    const limited = this.eventsStore.limitedEvents();
+    if (paramId) {
+      const found = limited.find((e) => e.id === paramId);
+      if (found) return found;
+    }
     const active = this.eventsStore.activeEvent();
     if (active?.formatCategory === 'limited') return active;
-    return this.eventsStore.limitedEvents()[0] ?? null;
+    return limited[0] ?? null;
   });
 
   readonly limitedMatches = computed(() =>
@@ -270,6 +303,11 @@ export class LimitedPage {
 
   selectLimited(eventId: string): void {
     this.eventsStore.selectEvent(eventId);
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { event: eventId || null },
+      queryParamsHandling: 'merge',
+    });
   }
 
   async toggleDraftColor(

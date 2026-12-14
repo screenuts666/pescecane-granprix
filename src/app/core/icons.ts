@@ -2,6 +2,7 @@ import { addIcons } from 'ionicons';
 import {
   addOutline,
   alertCircleOutline,
+  arrowBackOutline,
   bookOutline,
   checkmarkCircleOutline,
   checkmarkOutline,
@@ -38,6 +39,7 @@ export function registerAppIcons(): void {
   addIcons({
     'add-outline': addOutline,
     'alert-circle-outline': alertCircleOutline,
+    'arrow-back-outline': arrowBackOutline,
     'book-outline': bookOutline,
     'checkmark-circle-outline': checkmarkCircleOutline,
     'checkmark-outline': checkmarkOutline,

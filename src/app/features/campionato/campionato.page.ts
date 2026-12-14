@@ -1,6 +1,9 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router } from '@angular/router';
 import {
+  IonButtons,
   IonContent,
   IonHeader,
   IonTitle,
@@ -13,7 +16,9 @@ import { ChampionshipLedgerDoc } from '../../core/models/firestore.models';
 import { AuthStore } from '../../core/services/auth.store';
 import { ConfigStore } from '../../core/services/config.store';
 import { VenuesUsersService } from '../../core/services/venues-users.service';
+import { BackButtonComponent } from '../../shared/back-button.component';
 import { BrandMarkComponent } from '../../shared/brand-mark.component';
+import { ScrollMemoryDirective } from '../../shared/scroll-memory.directive';
 
 @Component({
   selector: 'app-campionato-page',
@@ -23,19 +28,25 @@ import { BrandMarkComponent } from '../../shared/brand-mark.component';
     IonHeader,
     IonToolbar,
     IonTitle,
+    IonButtons,
     IonContent,
     BrandMarkComponent,
+    BackButtonComponent,
+    ScrollMemoryDirective,
   ],
   template: `
     <ion-header>
       <ion-toolbar>
+        <ion-buttons slot="start">
+          <app-back-button />
+        </ion-buttons>
         <ion-title>
           <app-brand-mark [size]="20" />
         </ion-title>
       </ion-toolbar>
     </ion-header>
 
-    <ion-content>
+    <ion-content appScrollMemory>
       <div class="pg-container pg-stack">
         @if (!config.appConfig().annualChampionshipEnabled && auth.isSupermaster()) {
           <div class="pg-card pg-card-accent pg-row-between" style="flex-wrap: wrap">
@@ -69,14 +80,14 @@ import { BrandMarkComponent } from '../../shared/brand-mark.component';
             <button
               class="pg-seg-btn"
               [class.active]="formatTrack() === 'commander'"
-              (click)="formatTrack.set('commander')"
+              (click)="setTrack('commander')"
             >
               Classifica Commander
             </button>
             <button
               class="pg-seg-btn"
               [class.active]="formatTrack() === 'limited'"
-              (click)="formatTrack.set('limited')"
+              (click)="setTrack('limited')"
             >
               Classifica Limited
             </button>
@@ -89,7 +100,7 @@ import { BrandMarkComponent } from '../../shared/brand-mark.component';
               <select
                 class="pg-select"
                 [ngModel]="selectedSeason()"
-                (ngModelChange)="selectedSeason.set($event)"
+                (ngModelChange)="updateFilters({ season: $event })"
               >
                 @for (s of venuesUsers.seasons(); track s.id) {
                   <option [value]="s.id">{{ s.name }}</option>
@@ -103,7 +114,7 @@ import { BrandMarkComponent } from '../../shared/brand-mark.component';
                 <select
                   class="pg-select"
                   [ngModel]="selectedCountry()"
-                  (ngModelChange)="selectedCountry.set($event); selectedCity.set(''); selectedDistrict.set('')"
+                  (ngModelChange)="updateFilters({ country: $event, city: null, district: null })"
                 >
                   <option value="">Tutte</option>
                   @for (c of distinctCountries(); track c) {
@@ -113,7 +124,7 @@ import { BrandMarkComponent } from '../../shared/brand-mark.component';
                 <select
                   class="pg-select"
                   [ngModel]="selectedCity()"
-                  (ngModelChange)="selectedCity.set($event); selectedDistrict.set('')"
+                  (ngModelChange)="updateFilters({ city: $event, district: null })"
                 >
                   <option value="">Tutte le Città</option>
                   @for (c of distinctCities(); track c) {
@@ -129,7 +140,7 @@ import { BrandMarkComponent } from '../../shared/brand-mark.component';
                 <select
                   class="pg-select"
                   [ngModel]="selectedDistrict()"
-                  (ngModelChange)="selectedDistrict.set($event)"
+                  (ngModelChange)="updateFilters({ district: $event })"
                 >
                   <option value="">Tutti i Quartieri</option>
                   @for (d of distinctDistricts(); track d) {
@@ -139,7 +150,7 @@ import { BrandMarkComponent } from '../../shared/brand-mark.component';
                 <select
                   class="pg-select"
                   [ngModel]="selectedVenueId()"
-                  (ngModelChange)="selectedVenueId.set($event)"
+                  (ngModelChange)="updateFilters({ venue: $event })"
                 >
                   <option value="">Tutti i Negozi</option>
                   @for (v of venuesUsers.venues(); track v.id) {
@@ -250,15 +261,44 @@ export class CampionatoPage {
   readonly auth = inject(AuthStore);
   readonly config = inject(ConfigStore);
   readonly venuesUsers = inject(VenuesUsersService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
 
-  readonly formatTrack = signal<'commander' | 'limited'>('commander');
-  readonly selectedSeason = signal<string>(
-    this.config.appConfig().activeSeasonId || 'season-2027',
+  private readonly queryParams = toSignal(this.route.queryParamMap);
+
+  readonly formatTrack = computed<'commander' | 'limited'>(() =>
+    this.queryParams()?.get('track') === 'limited' ? 'limited' : 'commander',
   );
-  readonly selectedCountry = signal<string>('');
-  readonly selectedCity = signal<string>('');
-  readonly selectedDistrict = signal<string>('');
-  readonly selectedVenueId = signal<string>('');
+  readonly selectedSeason = computed<string>(
+    () =>
+      this.queryParams()?.get('season') ||
+      this.config.appConfig().activeSeasonId ||
+      'season-2027',
+  );
+  readonly selectedCountry = computed<string>(() => this.queryParams()?.get('country') ?? '');
+  readonly selectedCity = computed<string>(() => this.queryParams()?.get('city') ?? '');
+  readonly selectedDistrict = computed<string>(() => this.queryParams()?.get('district') ?? '');
+  readonly selectedVenueId = computed<string>(() => this.queryParams()?.get('venue') ?? '');
+
+  setTrack(track: 'commander' | 'limited'): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { track: track === 'commander' ? null : track },
+      queryParamsHandling: 'merge',
+    });
+  }
+
+  updateFilters(patch: Record<string, string | null>): void {
+    const clean: Record<string, string | null> = {};
+    for (const [k, v] of Object.entries(patch)) {
+      clean[k] = v ? v : null;
+    }
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: clean,
+      queryParamsHandling: 'merge',
+    });
+  }
 
   readonly distinctCountries = computed(() =>
     Array.from(new Set(this.venuesUsers.venues().map((v) => v.country).filter(Boolean))),

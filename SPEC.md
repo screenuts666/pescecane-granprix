@@ -779,9 +779,24 @@ service cloud.firestore {
   3. **Regolamento & Banlist Manager**: editor clausole Bracket 2, gestione Ban/Unban Custom Pescecane, **Sync 1-Click Scryfall**.
   4. **Dev Console (`supermaster_dev`)**: Feature Flags, Editor Punteggi/Moltiplicatori Campionato, Gestione Negozi (`venues`) e Ruoli Utenti, **Theme & Accent Lab** per testare dal vivo i colori di accento.
 
+### 7.3 Architettura di Navigazione Stateful & Origin Memory (Fase 3)
+Regola vincolante di UX: **ogni volta che l'utente torna indietro (browser Back, gesture mobile, pulsante `←` o uscita dal Backoffice) l'app ricorda e ripristina esattamente da dove proveniva.**
+1. **Stack di Navigazione Persistito (`NavigationHistoryService`)**: tracciamento real-time dei `NavigationStart` / `NavigationEnd` con distinzione `popstate`, persistito in `sessionStorage` (`pescecane_nav_state_v1`) così il contesto di provenienza sopravvive anche a un ricaricamento pagina (`F5`).
+2. **Sotto-Viste, Filtri & Dettagli Sincronizzati via URL Query Params**:
+   - `EventoPage`: `?view=tables|standings|players|hub`, `?picker=1`, `?event=...`.
+   - `RegolePage`: `?tab=rules|banlist`, `?filter=...`, `?q=...`, `?card=<oracleId>`.
+   - `LimitedPage`: `?event=...`.
+   - `CampionatoPage`: `?track=commander|limited`, `?season=`, `?country=`, `?city=`, `?district=`, `?venue=`.
+   - `BackofficePage`: `?tab=regia|evento|regole|dev`, `?event=...`.
+3. **Memoria Tab & Provenienza Backoffice / Login**:
+   - La bottom bar di `ShellComponent` ricorda l'ultimo URL completo (inclusi i query params) visitato per ciascun tab (`lastTabUrl`), evitando di resettare la vista quando si cambia tab.
+   - `lastAppUrlBeforeBackoffice` memorizza l'ultima schermata e sotto-vista app prima di entrare in `/backoffice`, così il pulsante di uscita dal Backoffice riporta al punto esatto di origine.
+   - Il flusso di accesso supporta `?returnUrl=...` (sanitizzato su path interni) con redirect automatico al completamento del login Google o Email/Password, e le Route Guards attendono `auth.whenInitialized()` prima di valutare i permessi.
+4. **Scroll Memory (`ScrollMemoryDirective`)**: salvataggio automatico di `scrollTop` per ogni URL su `<ion-content appScrollMemory>` e ripristino istantaneo al ritorno indietro.
+
 ---
 
-## 8. Roadmap di Implementazione (FASE 2)
+## 8. Roadmap di Implementazione (FASE 2 & FASE 3)
 
 Ogni milestone corrisponderà a uno o più commit atomici (Conventional Commits):
 
@@ -791,4 +806,5 @@ Ogni milestone corrisponderà a uno o più commit atomici (Conventional Commits)
 4. **M4 — Regolamento Dinamico & Banlist Scryfall**: seed iniziale da `RULES.md`, pagina Regole & Banlist ricercabile con timestamp e badge `NEW`, Sync 1-Click Scryfall con diff preview, aggiunta/rimozione `banned_pescecane` e `unbanned_pescecane`.
 5. **M5 — Evento Attivo, Iscrizioni & Hub**: iscrizione/disdetta 1-tap, capienza + lista d'attesa automatica, selettore Comandante (+ Partner) via Scryfall con check legale immediato, Banco Check-in Master (zero soldi), Hub Evento e bacheca annunci live.
 6. **M6 — Motore Torneo Commander & Top 8 Draft**: algoritmo pod 4p/3p + pairing Svizzero anti-rematch con editor manuale, timer sincronizzato `targetEndAt`, flusso segnalazione/conferma risultati, classifica con OMW% (floor 25%), cut e bracket Top 8 Booster/Chaos Draft incrociato.
-7. **M7 — Modulo Limited Standalone, Ledger Campionato Nascosto & Deploy**: gestione Draft standalone (Svizzera Bo3 o Elim. Diretta), scrittura automatica su `championship_ledger` a fine evento, UI Campionato (Commander/Limited separati + filtri territoriali) protetta da flag, test unitari sugli algoritmi di pairing/tie-breaker, build produzione e deploy su `pescecane-granprix.web.app`.
+7. **M7 — Modulo Limited Standalone, Ledger Campionato Nascosto & Dual-Env Deploy**: gestione Draft standalone (Svizzera Bo3 o Elim. Diretta), scrittura automatica su `championship_ledger` a fine evento, UI Campionato (Commander/Limited separati + filtri territoriali) protetta da flag, test unitari sugli algoritmi di pairing/tie-breaker, build produzione e deploy dual-environment (`DEV` + `PROD`).
+8. **Fase 3 — Hardening Navigazione Stateful, Test & Rilascio**: implementazione `NavigationHistoryService`, `BackButtonComponent`, `ScrollMemoryDirective`, sync query params su tutte le 6 pagine, guardie asincrone + `returnUrl` post-login, suite Vitest dedicata e rilascio su `pescecane-granprix-dev.web.app` e `pescecane-granprix.web.app`.

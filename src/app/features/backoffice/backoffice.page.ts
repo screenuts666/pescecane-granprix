@@ -1,6 +1,7 @@
 import { Component, computed, effect, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import {
   IonButtons,
   IonContent,
@@ -27,10 +28,13 @@ import { AuthStore } from '../../core/services/auth.store';
 import { BanlistStore, ScryfallSyncDiffPreview } from '../../core/services/banlist.store';
 import { ConfigStore } from '../../core/services/config.store';
 import { EventsStore } from '../../core/services/events.store';
+import { NavigationHistoryService } from '../../core/services/navigation-history.service';
 import { ScryfallCardSummary, ScryfallService } from '../../core/services/scryfall.service';
 import { SeedBootstrapService } from '../../core/services/seed-bootstrap.service';
 import { VenuesUsersService } from '../../core/services/venues-users.service';
+import { BackButtonComponent } from '../../shared/back-button.component';
 import { BrandMarkComponent } from '../../shared/brand-mark.component';
+import { ScrollMemoryDirective } from '../../shared/scroll-memory.directive';
 
 type BackofficeTab = 'regia' | 'evento' | 'regole' | 'dev';
 
@@ -39,7 +43,6 @@ type BackofficeTab = 'regia' | 'evento' | 'regole' | 'dev';
   standalone: true,
   imports: [
     FormsModule,
-    RouterLink,
     IonHeader,
     IonToolbar,
     IonTitle,
@@ -47,10 +50,15 @@ type BackofficeTab = 'regia' | 'evento' | 'regole' | 'dev';
     IonContent,
     IonIcon,
     BrandMarkComponent,
+    BackButtonComponent,
+    ScrollMemoryDirective,
   ],
   template: `
     <ion-header>
       <ion-toolbar>
+        <ion-buttons slot="start">
+          <app-back-button [fallback]="navHistory.lastAppUrlBeforeBackoffice()" [alwaysShow]="true" />
+        </ion-buttons>
         <ion-title>
           <div class="pg-row">
             <app-brand-mark [size]="20" [showLabel]="false" />
@@ -59,12 +67,18 @@ type BackofficeTab = 'regia' | 'evento' | 'regole' | 'dev';
           </div>
         </ion-title>
         <ion-buttons slot="end">
-          <a class="pg-btn pg-btn-sm pg-btn-ghost" routerLink="/tabs/evento">Torna all'App</a>
+          <button
+            type="button"
+            class="pg-btn pg-btn-sm pg-btn-ghost"
+            (click)="navHistory.exitBackoffice()"
+          >
+            Torna a {{ navHistory.describeUrl(navHistory.lastAppUrlBeforeBackoffice()) }}
+          </button>
         </ion-buttons>
       </ion-toolbar>
     </ion-header>
 
-    <ion-content>
+    <ion-content appScrollMemory>
       <div class="pg-container pg-stack">
         @if (appEnv.isDevEnv) {
           <div class="pg-card pg-row-between" style="border-color: var(--pg-warning)">
@@ -99,19 +113,19 @@ type BackofficeTab = 'regia' | 'evento' | 'regole' | 'dev';
 
         <!-- Backoffice Main Tabs -->
         <div class="pg-seg-bar">
-          <button class="pg-seg-btn" [class.active]="tab() === 'regia'" (click)="tab.set('regia')">
+          <button class="pg-seg-btn" [class.active]="tab() === 'regia'" (click)="setTab('regia')">
             Regia Torneo Live
           </button>
-          <button class="pg-seg-btn" [class.active]="tab() === 'evento'" (click)="tab.set('evento')">
+          <button class="pg-seg-btn" [class.active]="tab() === 'evento'" (click)="setTab('evento')">
             Setup Evento &amp; Hub
           </button>
           @if (auth.isGlobalMaster()) {
-            <button class="pg-seg-btn" [class.active]="tab() === 'regole'" (click)="tab.set('regole')">
+            <button class="pg-seg-btn" [class.active]="tab() === 'regole'" (click)="setTab('regole')">
               Regole &amp; Banlist
             </button>
           }
           @if (auth.isSupermaster()) {
-            <button class="pg-seg-btn" [class.active]="tab() === 'dev'" (click)="tab.set('dev')">
+            <button class="pg-seg-btn" [class.active]="tab() === 'dev'" (click)="setTab('dev')">
               Dev Console &amp; Theme Lab
             </button>
           }
@@ -126,7 +140,7 @@ type BackofficeTab = 'regia' | 'evento' | 'regole' | 'dev';
                 <select
                   class="pg-select"
                   [ngModel]="eventsStore.activeEvent()?.id ?? ''"
-                  (ngModelChange)="eventsStore.selectEvent($event)"
+                  (ngModelChange)="selectEventWithUrl($event)"
                 >
                   @for (ev of manageableEvents(); track ev.id) {
                     <option [value]="ev.id">
@@ -1091,10 +1105,36 @@ export class BackofficePage {
   readonly banlist = inject(BanlistStore);
   readonly eventsStore = inject(EventsStore);
   readonly venuesUsers = inject(VenuesUsersService);
+  readonly navHistory = inject(NavigationHistoryService);
   private readonly scryfall = inject(ScryfallService);
   private readonly seeder = inject(SeedBootstrapService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
 
-  readonly tab = signal<BackofficeTab>('regia');
+  private readonly queryParams = toSignal(this.route.queryParamMap);
+
+  readonly tab = computed<BackofficeTab>(() => {
+    const t = this.queryParams()?.get('tab');
+    if (t === 'evento' || t === 'regole' || t === 'dev') return t;
+    return 'regia';
+  });
+
+  setTab(t: BackofficeTab): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { tab: t === 'regia' ? null : t },
+      queryParamsHandling: 'merge',
+    });
+  }
+
+  selectEventWithUrl(eventId: string): void {
+    this.eventsStore.selectEvent(eventId);
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { event: eventId || null },
+      queryParamsHandling: 'merge',
+    });
+  }
   readonly statusMsg = signal<string | null>(null);
   readonly errorMsg = signal<string | null>(null);
   readonly presets = THEME_PRESETS;
@@ -1156,6 +1196,13 @@ export class BackofficePage {
 
   constructor() {
     this.prepareNewEventDraft();
+
+    effect(() => {
+      const evId = this.queryParams()?.get('event');
+      if (evId && evId !== this.eventsStore.selectedEventId()) {
+        this.eventsStore.selectEvent(evId);
+      }
+    });
 
     effect(() => {
       const appCfg = this.config.appConfig();

@@ -1,6 +1,7 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   IonButtons,
   IonContent,
@@ -12,8 +13,11 @@ import {
 import { CommanderSelection, EventDoc, MatchDoc } from '../../core/models/firestore.models';
 import { AuthStore } from '../../core/services/auth.store';
 import { EventsStore } from '../../core/services/events.store';
+import { NavigationHistoryService } from '../../core/services/navigation-history.service';
 import { ScryfallCardSummary, ScryfallService } from '../../core/services/scryfall.service';
+import { BackButtonComponent } from '../../shared/back-button.component';
 import { BrandMarkComponent } from '../../shared/brand-mark.component';
+import { ScrollMemoryDirective } from '../../shared/scroll-memory.directive';
 
 type EventoSubView = 'tables' | 'standings' | 'players' | 'hub';
 
@@ -30,10 +34,15 @@ type EventoSubView = 'tables' | 'standings' | 'players' | 'hub';
     IonContent,
     IonIcon,
     BrandMarkComponent,
+    BackButtonComponent,
+    ScrollMemoryDirective,
   ],
   template: `
     <ion-header>
       <ion-toolbar>
+        <ion-buttons slot="start">
+          <app-back-button />
+        </ion-buttons>
         <ion-title>
           <app-brand-mark [size]="20" />
         </ion-title>
@@ -48,7 +57,7 @@ type EventoSubView = 'tables' | 'standings' | 'players' | 'hub';
       </ion-toolbar>
     </ion-header>
 
-    <ion-content>
+    <ion-content appScrollMemory>
       <div class="pg-container pg-stack">
         <!-- Event Selector (when multiple Commander events exist) -->
         @if (eventsStore.commanderEvents().length > 1) {
@@ -56,7 +65,7 @@ type EventoSubView = 'tables' | 'standings' | 'players' | 'hub';
             <select
               class="pg-select"
               [ngModel]="eventsStore.activeEvent()?.id ?? ''"
-              (ngModelChange)="eventsStore.selectEvent($event)"
+              (ngModelChange)="selectEventWithUrl($event)"
             >
               @for (ev of eventsStore.commanderEvents(); track ev.id) {
                 <option [value]="ev.id">{{ ev.title }} ({{ ev.locationMeta.city }})</option>
@@ -220,7 +229,11 @@ type EventoSubView = 'tables' | 'standings' | 'players' | 'hub';
             </div>
 
             @if (!auth.isSignedIn()) {
-              <a class="pg-btn pg-btn-accent pg-btn-block" routerLink="/tabs/profilo">
+              <a
+                class="pg-btn pg-btn-accent pg-btn-block"
+                [routerLink]="['/tabs/profilo']"
+                [queryParams]="{ returnUrl: navHistory.currentUrl() }"
+              >
                 <ion-icon name="log-in-outline" />
                 <span>Accedi per Iscriverti (1 Tap)</span>
               </a>
@@ -285,7 +298,7 @@ type EventoSubView = 'tables' | 'standings' | 'players' | 'hub';
                     @if (!myReg.commanderLocked) {
                       <button
                         class="pg-btn pg-btn-sm"
-                        (click)="showCommanderPicker.set(!showCommanderPicker())"
+                        (click)="setCommanderPickerOpen(!showCommanderPicker())"
                       >
                         {{ myReg.commander ? 'Cambia Comandante' : 'Scegli Comandante' }}
                       </button>
@@ -380,16 +393,16 @@ type EventoSubView = 'tables' | 'standings' | 'players' | 'hub';
 
           <!-- ==================== SUB-NAVIGATION ==================== -->
           <div class="pg-seg-bar">
-            <button class="pg-seg-btn" [class.active]="subView() === 'tables'" (click)="subView.set('tables')">
+            <button class="pg-seg-btn" [class.active]="subView() === 'tables'" (click)="setSubView('tables')">
               Tavoli &amp; Top 8
             </button>
-            <button class="pg-seg-btn" [class.active]="subView() === 'standings'" (click)="subView.set('standings')">
+            <button class="pg-seg-btn" [class.active]="subView() === 'standings'" (click)="setSubView('standings')">
               Classifica
             </button>
-            <button class="pg-seg-btn" [class.active]="subView() === 'players'" (click)="subView.set('players')">
+            <button class="pg-seg-btn" [class.active]="subView() === 'players'" (click)="setSubView('players')">
               Chi c'è ({{ ev.registeredCount }})
             </button>
-            <button class="pg-seg-btn" [class.active]="subView() === 'hub'" (click)="subView.set('hub')">
+            <button class="pg-seg-btn" [class.active]="subView() === 'hub'" (click)="setSubView('hub')">
               Hub Evento
             </button>
           </div>
@@ -653,15 +666,61 @@ type EventoSubView = 'tables' | 'standings' | 'players' | 'hub';
 export class EventoPage {
   readonly auth = inject(AuthStore);
   readonly eventsStore = inject(EventsStore);
+  readonly navHistory = inject(NavigationHistoryService);
   private readonly scryfall = inject(ScryfallService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
 
-  readonly subView = signal<EventoSubView>('tables');
-  readonly showCommanderPicker = signal(false);
+  private readonly queryParams = toSignal(this.route.queryParamMap);
+
+  readonly subView = computed<EventoSubView>(() => {
+    const v = this.queryParams()?.get('view');
+    return v === 'standings' || v === 'players' || v === 'hub' ? v : 'tables';
+  });
+
+  readonly showCommanderPicker = computed<boolean>(
+    () => this.queryParams()?.get('picker') === '1',
+  );
+
   readonly cmdResults = signal<ScryfallCardSummary[]>([]);
   readonly pendingCommander = signal<CommanderSelection | null>(null);
   readonly actionError = signal<string | null>(null);
 
   cmdSearchQuery = '';
+
+  constructor() {
+    effect(() => {
+      const evId = this.queryParams()?.get('event');
+      if (evId && evId !== this.eventsStore.selectedEventId()) {
+        this.eventsStore.selectEvent(evId);
+      }
+    });
+  }
+
+  setSubView(view: EventoSubView): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { view: view === 'tables' ? null : view },
+      queryParamsHandling: 'merge',
+    });
+  }
+
+  setCommanderPickerOpen(open: boolean): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { picker: open ? '1' : null },
+      queryParamsHandling: 'merge',
+    });
+  }
+
+  selectEventWithUrl(eventId: string): void {
+    this.eventsStore.selectEvent(eventId);
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { event: eventId || null },
+      queryParamsHandling: 'merge',
+    });
+  }
 
   readonly swissMatches = computed(() =>
     this.eventsStore
@@ -739,7 +798,7 @@ export class EventoPage {
       this.toSelection(card),
       existingPartner,
     );
-    this.showCommanderPicker.set(false);
+    this.setCommanderPickerOpen(false);
     this.cmdResults.set([]);
   }
 
@@ -755,7 +814,7 @@ export class EventoPage {
       existingMain,
       this.toSelection(card),
     );
-    this.showCommanderPicker.set(false);
+    this.setCommanderPickerOpen(false);
     this.cmdResults.set([]);
   }
 

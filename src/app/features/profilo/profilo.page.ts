@@ -1,6 +1,7 @@
-import { Component, effect, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   IonButtons,
   IonContent,
@@ -11,6 +12,9 @@ import {
 } from '@ionic/angular';
 import { AuthStore } from '../../core/services/auth.store';
 import { ConfigStore } from '../../core/services/config.store';
+import { NavigationHistoryService } from '../../core/services/navigation-history.service';
+import { BackButtonComponent } from '../../shared/back-button.component';
+import { ScrollMemoryDirective } from '../../shared/scroll-memory.directive';
 
 @Component({
   selector: 'app-profilo-page',
@@ -24,10 +28,15 @@ import { ConfigStore } from '../../core/services/config.store';
     IonButtons,
     IonContent,
     IonIcon,
+    BackButtonComponent,
+    ScrollMemoryDirective,
   ],
   template: `
     <ion-header>
       <ion-toolbar>
+        <ion-buttons slot="start">
+          <app-back-button />
+        </ion-buttons>
         <ion-title>
           <span class="pg-display">PROFILO &amp; ACCESSO</span>
         </ion-title>
@@ -40,7 +49,7 @@ import { ConfigStore } from '../../core/services/config.store';
       </ion-toolbar>
     </ion-header>
 
-    <ion-content>
+    <ion-content appScrollMemory>
       <div class="pg-container pg-stack">
         @if (!auth.isSignedIn()) {
           <div class="pg-card pg-card-accent pg-stack">
@@ -51,6 +60,12 @@ import { ConfigStore } from '../../core/services/config.store';
               e segnalare i risultati al tavolo.
             </p>
 
+            @if (returnUrl()) {
+              <div class="pg-badge">
+                Dopo l'accesso tornerai a: {{ navHistory.describeUrl(returnUrl()) }}
+              </div>
+            }
+
             @if (auth.authError()) {
               <div class="pg-badge pg-badge-danger">{{ auth.authError() }}</div>
             }
@@ -58,7 +73,7 @@ import { ConfigStore } from '../../core/services/config.store';
             <button
               class="pg-btn pg-btn-accent pg-btn-block"
               [disabled]="auth.busy()"
-              (click)="auth.loginWithGoogle()"
+              (click)="loginGoogleAndReturn()"
             >
               <ion-icon name="log-in-outline" />
               <span>Accedi con Google</span>
@@ -201,6 +216,15 @@ import { ConfigStore } from '../../core/services/config.store';
 export class ProfiloPage {
   readonly auth = inject(AuthStore);
   readonly config = inject(ConfigStore);
+  readonly navHistory = inject(NavigationHistoryService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+
+  private readonly queryParams = toSignal(this.route.queryParamMap);
+  readonly returnUrl = computed(() => {
+    const raw = this.queryParams()?.get('returnUrl');
+    return raw ? this.navHistory.sanitizeReturnUrl(raw) : null;
+  });
 
   readonly emailMode = signal<'login' | 'register'>('login');
   readonly savingProfile = signal(false);
@@ -222,11 +246,24 @@ export class ProfiloPage {
     });
   }
 
+  async loginGoogleAndReturn(): Promise<void> {
+    await this.auth.loginWithGoogle();
+    await this.maybeReturnAfterLogin();
+  }
+
   async submitEmailAuth(): Promise<void> {
     if (this.emailMode() === 'login') {
       await this.auth.loginWithEmail(this.emailInput, this.passwordInput);
     } else {
       await this.auth.registerWithEmail(this.emailInput, this.passwordInput, this.regNickname);
+    }
+    await this.maybeReturnAfterLogin();
+  }
+
+  private async maybeReturnAfterLogin(): Promise<void> {
+    const target = this.returnUrl();
+    if (this.auth.isSignedIn() && target) {
+      await this.router.navigateByUrl(target, { replaceUrl: true });
     }
   }
 
