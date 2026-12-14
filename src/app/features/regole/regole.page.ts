@@ -41,23 +41,47 @@ type BanFilter = 'all' | BanCardStatus | 'new_only';
           <app-back-button />
         </ion-buttons>
         <ion-title>
-          <app-brand-mark [size]="20" />
+          <app-brand-mark [size]="26" />
         </ion-title>
+        <ion-buttons slot="end">
+          <button
+            type="button"
+            class="pg-btn pg-btn-ghost pg-btn-sm"
+            (click)="config.toggleLocalThemeMode()"
+          >
+            <ion-icon name="contrast-outline" />
+            <span>{{ config.activeMode() === 'light' ? 'Abisso' : 'Acciaio' }}</span>
+          </button>
+        </ion-buttons>
       </ion-toolbar>
     </ion-header>
 
     <ion-content appScrollMemory>
       <div class="pg-container pg-stack">
         <!-- Header & Timestamp -->
-        <div class="pg-card pg-card-accent pg-stack">
+        <div class="pg-masthead pg-stack">
+          <div class="pg-plaque-box">
+            <div class="pg-row" style="gap: 8px; flex-wrap: wrap">
+              <strong class="pg-display" style="font-size: 13px; letter-spacing: 0.08em">
+                REGOLAMENTO DINAMICO
+              </strong>
+              <span style="font-size: 11px; font-weight: 700; text-transform: uppercase">
+                · BRACKET {{ rules().bracketTarget }} · AGGIORNATO {{ lastUpdatedLabel() }}
+              </span>
+            </div>
+            <div class="pg-year-fraction" aria-label="20/26">
+              <span>20</span>
+              <span>26</span>
+            </div>
+          </div>
           <div class="pg-row-between" style="flex-wrap: wrap">
-            <div>
-              <div class="pg-label">Regolamento Dinamico · Bracket {{ rules().bracketTarget }}</div>
-              <h1 class="pg-display" style="font-size: 22px">REGOLE &amp; BANLIST</h1>
+            <div class="pg-row" style="gap: 12px; align-items: center">
+              <app-brand-mark [size]="40" [showLabel]="false" />
+              <h1 class="pg-poster-title" style="font-size: 24px">REGOLE &amp; BANLIST</h1>
             </div>
             <div class="pg-badge">
               <ion-icon name="time-outline" />
-              <span>Aggiornato: {{ lastUpdatedLabel() }}</span>
+              <span>{{ lastUpdatedLabel() }}</span>
             </div>
           </div>
 
@@ -293,7 +317,7 @@ type BanFilter = 'all' | BanCardStatus | 'new_only';
   `,
 })
 export class RegolePage {
-  private readonly config = inject(ConfigStore);
+  readonly config = inject(ConfigStore);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   readonly banlist = inject(BanlistStore);

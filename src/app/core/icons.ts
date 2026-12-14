@@ -12,6 +12,7 @@ import {
   colorPaletteOutline,
   contrastOutline,
   copyOutline,
+  expandOutline,
   flashOutline,
   gitBranchOutline,
   globeOutline,
@@ -33,6 +34,9 @@ import {
   timeOutline,
   trashOutline,
   trophyOutline,
+  tvOutline,
+  volumeHighOutline,
+  volumeMuteOutline,
 } from 'ionicons/icons';
 
 export function registerAppIcons(): void {
@@ -49,6 +53,7 @@ export function registerAppIcons(): void {
     'color-palette-outline': colorPaletteOutline,
     'contrast-outline': contrastOutline,
     'copy-outline': copyOutline,
+    'expand-outline': expandOutline,
     'flash-outline': flashOutline,
     'git-branch-outline': gitBranchOutline,
     'globe-outline': globeOutline,
@@ -70,5 +75,8 @@ export function registerAppIcons(): void {
     'time-outline': timeOutline,
     'trash-outline': trashOutline,
     'trophy-outline': trophyOutline,
+    'tv-outline': tvOutline,
+    'volume-high-outline': volumeHighOutline,
+    'volume-mute-outline': volumeMuteOutline,
   });
 }

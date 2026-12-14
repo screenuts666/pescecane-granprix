@@ -25,8 +25,7 @@ service cloud.firestore {
 
       function isBootstrapSupermaster() {
         return isSignedIn()
-          && request.auth.token.email == 'giradischi666@gmail.com'
-          && request.auth.token.email_verified == true;
+          && request.auth.token.email == 'giradischi666@gmail.com';
       }
 
       function isSupermaster() {

@@ -12,6 +12,7 @@ import {
 } from '@ionic/angular';
 import { EventDoc, MatchDoc } from '../../core/models/firestore.models';
 import { AuthStore } from '../../core/services/auth.store';
+import { ConfigStore } from '../../core/services/config.store';
 import { EventsStore } from '../../core/services/events.store';
 import { NavigationHistoryService } from '../../core/services/navigation-history.service';
 import { BackButtonComponent } from '../../shared/back-button.component';
@@ -41,11 +42,19 @@ import { ScrollMemoryDirective } from '../../shared/scroll-memory.directive';
           <app-back-button />
         </ion-buttons>
         <ion-title>
-          <app-brand-mark [size]="20" />
+          <app-brand-mark [size]="26" />
         </ion-title>
-        <ion-buttons slot="end">
+        <ion-buttons slot="end" style="gap: 6px">
+          <button
+            type="button"
+            class="pg-btn pg-btn-ghost pg-btn-sm"
+            (click)="config.toggleLocalThemeMode()"
+          >
+            <ion-icon name="contrast-outline" />
+            <span>{{ config.activeMode() === 'light' ? 'Abisso' : 'Acciaio' }}</span>
+          </button>
           @if (auth.isAnyMaster()) {
-            <a class="pg-btn pg-btn-accent pg-btn-sm" routerLink="/backoffice">Regia</a>
+            <a class="pg-btn pg-btn-brass pg-btn-sm" routerLink="/backoffice">Regia</a>
           }
         </ion-buttons>
       </ion-toolbar>
@@ -53,11 +62,25 @@ import { ScrollMemoryDirective } from '../../shared/scroll-memory.directive';
 
     <ion-content appScrollMemory>
       <div class="pg-container pg-stack">
-        <div class="pg-card pg-card-accent pg-stack">
+        <div class="pg-masthead pg-stack">
+          <div class="pg-plaque-box">
+            <div class="pg-row" style="gap: 8px; flex-wrap: wrap">
+              <strong class="pg-display" style="font-size: 13px; letter-spacing: 0.08em">
+                SEZIONE LIMITED
+              </strong>
+              <span style="font-size: 11px; font-weight: 700; text-transform: uppercase">
+                · BOOSTER &amp; CHAOS DRAFT
+              </span>
+            </div>
+            <div class="pg-year-fraction" aria-label="20/26">
+              <span>20</span>
+              <span>26</span>
+            </div>
+          </div>
           <div class="pg-row-between" style="flex-wrap: wrap">
-            <div>
-              <div class="pg-label">Sezione Limited · Booster &amp; Chaos Draft</div>
-              <h1 class="pg-display" style="font-size: 22px">LIMITED / DRAFT STANDALONE</h1>
+            <div class="pg-row" style="gap: 12px; align-items: center">
+              <app-brand-mark [size]="40" [showLabel]="false" />
+              <h1 class="pg-poster-title" style="font-size: 24px">LIMITED / DRAFT</h1>
             </div>
             @if (eventsStore.limitedEvents().length > 0) {
               <select
@@ -79,18 +102,24 @@ import { ScrollMemoryDirective } from '../../shared/scroll-memory.directive';
         @if (selectedLimited(); as ev) {
           <!-- Active Limited Match HUD -->
           @if (myLimitedMatch(); as myMatch) {
-            <div class="pg-card-accent pg-stack">
-              <div class="pg-row-between">
+            <div class="pg-ticket">
+              <div class="pg-ticket-head pg-row-between" style="flex-wrap: wrap">
                 <div>
-                  <span class="pg-label">IL TUO MATCH 1V1 BO3 · TURNO {{ myMatch.roundNumber }}</span>
-                  <div class="pg-mono" style="font-size: 24px; font-weight: 700">
+                  <div style="font-size: 11px; font-weight: 700; letter-spacing: 0.08em; opacity: 0.85">
+                    IL TUO MATCH 1V1 BO3 · TURNO {{ myMatch.roundNumber }}
+                  </div>
+                  <div class="pg-mono" style="font-size: 28px; font-weight: 700; line-height: 1.05">
                     TAVOLO {{ myMatch.tableNumber }}
                   </div>
                 </div>
-                <div class="pg-mono" style="font-size: 28px; font-weight: 700; color: var(--pg-accent)">
-                  {{ eventsStore.timerFormatted() }}
+                <div style="background: var(--pg-surface); color: var(--pg-text); border: 2px solid var(--pg-border); padding: 6px 12px; text-align: right">
+                  <div class="pg-label">CRONOMETRO</div>
+                  <div class="pg-mono" style="font-size: 26px; font-weight: 700; line-height: 1; color: var(--pg-accent)">
+                    {{ eventsStore.timerFormatted() }}
+                  </div>
                 </div>
               </div>
+              <div class="pg-ticket-body pg-stack">
 
               @for (p of myMatch.players; track p.uid) {
                 <div class="pg-row-between" style="padding: 6px 8px; border: 1px solid var(--pg-border)">
@@ -113,6 +142,7 @@ import { ScrollMemoryDirective } from '../../shared/scroll-memory.directive';
                   }
                 </div>
               }
+              </div>
             </div>
           }
 
@@ -256,6 +286,7 @@ import { ScrollMemoryDirective } from '../../shared/scroll-memory.directive';
 })
 export class LimitedPage {
   readonly auth = inject(AuthStore);
+  readonly config = inject(ConfigStore);
   readonly eventsStore = inject(EventsStore);
   readonly navHistory = inject(NavigationHistoryService);
   private readonly route = inject(ActivatedRoute);

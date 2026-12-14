@@ -140,6 +140,7 @@ export class NavigationHistoryService {
       return params.get('track') === 'limited' ? 'Campionato Limited' : 'Campionato';
     }
     if (path.startsWith('/tabs/profilo')) return 'Profilo';
+    if (path.startsWith('/tv')) return 'TV Sala';
     return 'Indietro';
   }
 

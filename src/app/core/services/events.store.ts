@@ -42,6 +42,7 @@ import { buildDefaultFeaturedEvent } from '../seeds/initial-seed.data';
 import { AuthStore } from './auth.store';
 import { BanlistStore } from './banlist.store';
 import { ConfigStore } from './config.store';
+import { TimerSoundService } from './timer-sound.service';
 import { VenuesUsersService } from './venues-users.service';
 
 @Injectable({ providedIn: 'root' })
@@ -51,8 +52,11 @@ export class EventsStore {
   private readonly config = inject(ConfigStore);
   private readonly banlist = inject(BanlistStore);
   private readonly venuesUsers = inject(VenuesUsersService);
+  private readonly timerSound = inject(TimerSoundService);
 
   private subUnsubs: Unsubscribe[] = [];
+  private prevTimerRemaining: number | null = null;
+  private prevTimerEventRound: string | null = null;
 
   readonly events = signal<EventDoc[]>([buildDefaultFeaturedEvent()]);
   readonly usingSeedEventFallback = signal<boolean>(true);
@@ -203,6 +207,27 @@ export class EventsStore {
         return;
       }
       this.subscribeToEventSubs(ev.id);
+    });
+
+    effect(() => {
+      const ev = this.activeEvent();
+      if (!ev) return;
+      const key = `${ev.id}#${ev.currentRoundNumber}`;
+      const rem = this.timerRemainingSeconds();
+      if (this.prevTimerEventRound !== key) {
+        this.prevTimerEventRound = key;
+        this.prevTimerRemaining = rem;
+        return;
+      }
+      if (
+        this.prevTimerRemaining !== null &&
+        this.prevTimerRemaining > 0 &&
+        rem === 0 &&
+        ev.timer.status === 'running'
+      ) {
+        this.timerSound.playRoundEndGongOnce(key);
+      }
+      this.prevTimerRemaining = rem;
     });
   }
 

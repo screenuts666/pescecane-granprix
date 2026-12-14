@@ -57,6 +57,10 @@ export const routes: Routes = [
       import('./features/backoffice/backoffice.page').then((m) => m.BackofficePage),
   },
   {
+    path: 'tv',
+    loadComponent: () => import('./features/tv/tv.page').then((m) => m.TvPage),
+  },
+  {
     path: '**',
     redirectTo: 'tabs/evento',
   },

@@ -43,10 +43,7 @@ export class AuthStore {
   readonly effectiveRole = computed<UserRole>(() => {
     const fbUser = this.firebaseUser();
     const docData = this.userDoc();
-    if (
-      fbUser?.email?.toLowerCase() === SUPERMASTER_BOOTSTRAP_EMAIL &&
-      fbUser.emailVerified
-    ) {
+    if (fbUser?.email?.toLowerCase() === SUPERMASTER_BOOTSTRAP_EMAIL) {
       return 'supermaster_dev';
     }
     return docData?.role ?? 'player';
@@ -184,7 +181,7 @@ export class AuthStore {
       const ref = envDoc(this.db, 'users', user.uid);
       const snap = await getDoc(ref);
       const isBootstrap =
-        user.email?.toLowerCase() === SUPERMASTER_BOOTSTRAP_EMAIL && user.emailVerified;
+        user.email?.toLowerCase() === SUPERMASTER_BOOTSTRAP_EMAIL;
 
       if (!snap.exists()) {
         const defaultName =

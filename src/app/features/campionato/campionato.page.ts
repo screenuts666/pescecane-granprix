@@ -6,6 +6,7 @@ import {
   IonButtons,
   IonContent,
   IonHeader,
+  IonIcon,
   IonTitle,
   IonToolbar,
 } from '@ionic/angular';
@@ -30,6 +31,7 @@ import { ScrollMemoryDirective } from '../../shared/scroll-memory.directive';
     IonTitle,
     IonButtons,
     IonContent,
+    IonIcon,
     BrandMarkComponent,
     BackButtonComponent,
     ScrollMemoryDirective,
@@ -41,8 +43,18 @@ import { ScrollMemoryDirective } from '../../shared/scroll-memory.directive';
           <app-back-button />
         </ion-buttons>
         <ion-title>
-          <app-brand-mark [size]="20" />
+          <app-brand-mark [size]="26" />
         </ion-title>
+        <ion-buttons slot="end">
+          <button
+            type="button"
+            class="pg-btn pg-btn-ghost pg-btn-sm"
+            (click)="config.toggleLocalThemeMode()"
+          >
+            <ion-icon name="contrast-outline" />
+            <span>{{ config.activeMode() === 'light' ? 'Abisso' : 'Acciaio' }}</span>
+          </button>
+        </ion-buttons>
       </ion-toolbar>
     </ion-header>
 
@@ -64,11 +76,25 @@ import { ScrollMemoryDirective } from '../../shared/scroll-memory.directive';
           </div>
         }
 
-        <div class="pg-card pg-stack">
+        <div class="pg-masthead pg-stack">
+          <div class="pg-plaque-box">
+            <div class="pg-row" style="gap: 8px; flex-wrap: wrap">
+              <strong class="pg-display" style="font-size: 13px; letter-spacing: 0.08em">
+                CIRCUITO TERRITORIALE
+              </strong>
+              <span style="font-size: 11px; font-weight: 700; text-transform: uppercase">
+                · CLASSIFICHE SEPARATE COMMANDER &amp; LIMITED
+              </span>
+            </div>
+            <div class="pg-year-fraction" aria-label="20/26">
+              <span>20</span>
+              <span>26</span>
+            </div>
+          </div>
           <div class="pg-row-between" style="flex-wrap: wrap">
-            <div>
-              <div class="pg-label">Circuito Territoriale · Classifiche Separate</div>
-              <h1 class="pg-display" style="font-size: 22px">CAMPIONATO ANNUALE</h1>
+            <div class="pg-row" style="gap: 12px; align-items: center">
+              <app-brand-mark [size]="40" [showLabel]="false" />
+              <h1 class="pg-poster-title" style="font-size: 24px">CAMPIONATO ANNUALE</h1>
             </div>
             <span class="pg-badge pg-mono">
               Eventi contati: {{ leaderboard().totalEventsCount }}

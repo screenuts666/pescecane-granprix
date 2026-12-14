@@ -36,87 +36,101 @@ export class SeedBootstrapService {
   private readonly db = getFirebaseDb();
 
   async bootstrapFirestoreSeed(uid: string): Promise<string> {
-    const batch = writeBatch(this.db);
+    try {
+      const batch = writeBatch(this.db);
 
-    const appSnap = await getDoc(envDoc(this.db, 'config', 'app'));
-    if (!appSnap.exists()) {
-      batch.set(envDoc(this.db, 'config', 'app'), {
-        ...DEFAULT_APP_CONFIG,
-        updatedAt: serverTimestamp(),
-        updatedBy: uid,
-      });
-    }
-
-    const themeSnap = await getDoc(envDoc(this.db, 'config', 'theme'));
-    if (!themeSnap.exists()) {
-      batch.set(envDoc(this.db, 'config', 'theme'), {
-        ...DEFAULT_THEME_CONFIG,
-        updatedAt: serverTimestamp(),
-        updatedBy: uid,
-      });
-    }
-
-    const scoringSnap = await getDoc(envDoc(this.db, 'config', 'scoring'));
-    if (!scoringSnap.exists()) {
-      batch.set(envDoc(this.db, 'config', 'scoring'), {
-        ...DEFAULT_SCORING_CONFIG,
-        updatedAt: serverTimestamp(),
-        updatedBy: uid,
-      });
-    }
-
-    const rulesSnap = await getDoc(envDoc(this.db, 'config', 'rules_commander'));
-    if (!rulesSnap.exists()) {
-      batch.set(envDoc(this.db, 'config', 'rules_commander'), {
-        ...DEFAULT_COMMANDER_RULES,
-        updatedAt: serverTimestamp(),
-        updatedBy: uid,
-      });
-    }
-
-    const venueSnap = await getDoc(envDoc(this.db, 'venues', DEFAULT_VENUE.id));
-    if (!venueSnap.exists()) {
-      batch.set(envDoc(this.db, 'venues', DEFAULT_VENUE.id), {
-        ...DEFAULT_VENUE,
-        createdAt: serverTimestamp(),
-      });
-    }
-
-    const season = buildDefaultSeason();
-    const seasonSnap = await getDoc(envDoc(this.db, 'seasons', season.id));
-    if (!seasonSnap.exists()) {
-      batch.set(envDoc(this.db, 'seasons', season.id), season);
-    }
-
-    const event = buildDefaultFeaturedEvent();
-    const eventSnap = await getDoc(envDoc(this.db, 'events', event.id));
-    if (!eventSnap.exists()) {
-      batch.set(envDoc(this.db, 'events', event.id), {
-        ...event,
-        createdBy: uid,
-      });
-    }
-
-    await batch.commit();
-
-    const existingBan = await getDocs(envCollection(this.db, 'banlist_cards'));
-    let banSeeded = 0;
-    if (existingBan.empty) {
-      const cards = buildInitialBanlistCards();
-      for (let i = 0; i < cards.length; i += 400) {
-        const b = writeBatch(this.db);
-        for (const c of cards.slice(i, i + 400)) {
-          b.set(envDoc(this.db, 'banlist_cards', c.oracleId), {
-            ...c,
-            updatedBy: uid,
-          });
-        }
-        await b.commit();
+      const appSnap = await getDoc(envDoc(this.db, 'config', 'app'));
+      if (!appSnap.exists()) {
+        batch.set(envDoc(this.db, 'config', 'app'), {
+          ...DEFAULT_APP_CONFIG,
+          updatedAt: serverTimestamp(),
+          updatedBy: uid,
+        });
       }
-      banSeeded = cards.length;
-    }
 
-    return `[${APP_ENVIRONMENT.label}] Seed Firestore completato (config, sede, stagione, 2° Pescecane GP${banSeeded > 0 ? `, +${banSeeded} carte banlist/GC` : ''}).`;
+      const themeSnap = await getDoc(envDoc(this.db, 'config', 'theme'));
+      const existingTheme = themeSnap.exists()
+        ? (themeSnap.data() as { schemaVersion?: number; accentColorHex?: string })
+        : null;
+      if (
+        !themeSnap.exists() ||
+        !existingTheme?.schemaVersion ||
+        existingTheme.accentColorHex === '#E63946'
+      ) {
+        batch.set(envDoc(this.db, 'config', 'theme'), {
+          ...DEFAULT_THEME_CONFIG,
+          updatedAt: serverTimestamp(),
+          updatedBy: uid,
+        });
+      }
+
+      const scoringSnap = await getDoc(envDoc(this.db, 'config', 'scoring'));
+      if (!scoringSnap.exists()) {
+        batch.set(envDoc(this.db, 'config', 'scoring'), {
+          ...DEFAULT_SCORING_CONFIG,
+          updatedAt: serverTimestamp(),
+          updatedBy: uid,
+        });
+      }
+
+      const rulesSnap = await getDoc(envDoc(this.db, 'config', 'rules_commander'));
+      if (!rulesSnap.exists()) {
+        batch.set(envDoc(this.db, 'config', 'rules_commander'), {
+          ...DEFAULT_COMMANDER_RULES,
+          updatedAt: serverTimestamp(),
+          updatedBy: uid,
+        });
+      }
+
+      const venueSnap = await getDoc(envDoc(this.db, 'venues', DEFAULT_VENUE.id));
+      if (!venueSnap.exists()) {
+        batch.set(envDoc(this.db, 'venues', DEFAULT_VENUE.id), {
+          ...DEFAULT_VENUE,
+          createdAt: serverTimestamp(),
+        });
+      }
+
+      const season = buildDefaultSeason();
+      const seasonSnap = await getDoc(envDoc(this.db, 'seasons', season.id));
+      if (!seasonSnap.exists()) {
+        batch.set(envDoc(this.db, 'seasons', season.id), season);
+      }
+
+      const event = buildDefaultFeaturedEvent();
+      const eventSnap = await getDoc(envDoc(this.db, 'events', event.id));
+      if (!eventSnap.exists()) {
+        batch.set(envDoc(this.db, 'events', event.id), {
+          ...event,
+          createdBy: uid,
+        });
+      }
+
+      await batch.commit();
+
+      const existingBan = await getDocs(envCollection(this.db, 'banlist_cards'));
+      let banSeeded = 0;
+      if (existingBan.empty) {
+        const cards = buildInitialBanlistCards();
+        for (let i = 0; i < cards.length; i += 400) {
+          const b = writeBatch(this.db);
+          for (const c of cards.slice(i, i + 400)) {
+            b.set(envDoc(this.db, 'banlist_cards', c.oracleId), {
+              ...c,
+              updatedBy: uid,
+            });
+          }
+          await b.commit();
+        }
+        banSeeded = cards.length;
+      }
+
+      return `[${APP_ENVIRONMENT.label}] Seed Firestore completato (config, sede, stagione, 2° Pescecane GP${banSeeded > 0 ? `, +${banSeeded} carte banlist/GC` : ''}).`;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      throw new Error(
+        `Bootstrap fallito su env="${APP_ENVIRONMENT.firestoreEnv}" (uid=${uid}): ${msg}`
+      );
+    }
   }
 
   /**

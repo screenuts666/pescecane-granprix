@@ -1,7 +1,7 @@
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   IonButtons,
   IonContent,
@@ -11,6 +11,7 @@ import {
   IonToolbar,
 } from '@ionic/angular';
 import { Timestamp } from 'firebase/firestore';
+import { forceHardRefreshPwa } from '../../app';
 import { APP_ENVIRONMENT } from '../../core/firebase.client';
 import {
   BanCardStatus,
@@ -43,6 +44,7 @@ type BackofficeTab = 'regia' | 'evento' | 'regole' | 'dev';
   standalone: true,
   imports: [
     FormsModule,
+    RouterLink,
     IonHeader,
     IonToolbar,
     IonTitle,
@@ -66,7 +68,15 @@ type BackofficeTab = 'regia' | 'evento' | 'regole' | 'dev';
             <span class="pg-badge pg-badge-accent">{{ auth.effectiveRole() }}</span>
           </div>
         </ion-title>
-        <ion-buttons slot="end">
+        <ion-buttons slot="end" style="gap: 6px">
+          <button
+            type="button"
+            class="pg-btn pg-btn-ghost pg-btn-sm"
+            (click)="config.toggleLocalThemeMode()"
+          >
+            <ion-icon name="contrast-outline" />
+            <span>{{ config.activeMode() === 'light' ? 'Abisso' : 'Acciaio' }}</span>
+          </button>
           <button
             type="button"
             class="pg-btn pg-btn-sm pg-btn-ghost"
@@ -214,6 +224,9 @@ type BackofficeTab = 'regia' | 'evento' | 'regole' | 'dev';
                     [(ngModel)]="customTimerMinutes"
                     placeholder="min"
                   />
+                  <a class="pg-btn pg-btn-sm pg-btn-brass" routerLink="/tv">
+                    <ion-icon name="tv-outline" /> Apri TV Sala
+                  </a>
                 </div>
               </div>
 
@@ -810,6 +823,9 @@ type BackofficeTab = 'regia' | 'evento' | 'regole' | 'dev';
               </p>
               <button class="pg-btn pg-btn-accent" (click)="runSeedBootstrap()">
                 <ion-icon name="flash-outline" /> Inizializza / Ripristina Seed Base Firestore
+              </button>
+              <button class="pg-btn pg-btn-sm pg-btn-ghost" (click)="hardRefreshApp()">
+                <ion-icon name="refresh-outline" /> Forza Update Cache App (Svuota SW)
               </button>
 
               @if (appEnv.isDevEnv) {
@@ -1558,5 +1574,9 @@ export class BackofficePage {
       () => this.venuesUsers.updateUserRole(uid, role, isGlobalMaster, managedVenueIds),
       'Ruolo utente aggiornato.',
     );
+  }
+
+  async hardRefreshApp(): Promise<void> {
+    await forceHardRefreshPwa();
   }
 }

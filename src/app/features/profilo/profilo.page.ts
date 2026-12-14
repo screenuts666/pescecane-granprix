@@ -10,6 +10,7 @@ import {
   IonTitle,
   IonToolbar,
 } from '@ionic/angular';
+import { forceHardRefreshPwa } from '../../app';
 import { AuthStore } from '../../core/services/auth.store';
 import { ConfigStore } from '../../core/services/config.store';
 import { NavigationHistoryService } from '../../core/services/navigation-history.service';
@@ -208,6 +209,16 @@ import { ScrollMemoryDirective } from '../../shared/scroll-memory.directive';
               Cambia Tema
             </button>
           </div>
+          <div class="pg-divider"></div>
+          <div class="pg-row-between" style="flex-wrap: wrap; gap: 8px">
+            <div>
+              <div class="pg-label">Cache PWA &amp; Service Worker</div>
+              <div class="pg-muted">Svuota cache locale e scarica l'ultima build pubblicata.</div>
+            </div>
+            <button class="pg-btn pg-btn-sm pg-btn-ghost" (click)="hardRefreshApp()">
+              <ion-icon name="refresh-outline" /> Forza Update Cache App
+            </button>
+          </div>
         </div>
       </div>
     </ion-content>
@@ -279,5 +290,9 @@ export class ProfiloPage {
     } finally {
       this.savingProfile.set(false);
     }
+  }
+
+  async hardRefreshApp(): Promise<void> {
+    await forceHardRefreshPwa();
   }
 }
