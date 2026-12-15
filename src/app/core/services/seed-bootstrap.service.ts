@@ -55,6 +55,7 @@ export class SeedBootstrapService {
       if (
         !themeSnap.exists() ||
         !existingTheme?.schemaVersion ||
+        existingTheme.schemaVersion < 3 ||
         existingTheme.accentColorHex === '#E63946'
       ) {
         batch.set(envDoc(this.db, 'config', 'theme'), {

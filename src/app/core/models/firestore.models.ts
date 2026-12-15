@@ -39,6 +39,8 @@ export interface AppConfigDoc {
   updatedBy?: string;
 }
 
+export type VisualStyleId = 'club_sport' | 'pub_dark' | 'editorial_warm';
+
 export interface ThemePreset {
   id: string;
   name: string;
@@ -48,6 +50,7 @@ export interface ThemePreset {
 
 export interface ThemeConfigDoc {
   schemaVersion?: number;
+  visualStyle?: VisualStyleId;
   defaultMode: 'dark' | 'light';
   accentColorHex: string;
   accentPresetName: string;

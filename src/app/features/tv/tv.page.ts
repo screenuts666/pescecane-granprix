@@ -35,24 +35,20 @@ import { BrandMarkComponent } from '../../shared/brand-mark.component';
           <app-back-button />
         </ion-buttons>
         <div class="tv-brand-slot">
-          <app-brand-mark [size]="26" />
-          <div class="tv-brand-title">
-            <span class="pg-mono tv-kicker">TV SALA LIVE</span>
-            <strong class="pg-display">{{ event()?.title ?? 'PESCECANE GRAND PRIX' }}</strong>
-          </div>
+          <app-brand-mark [size]="24" [label]="event()?.title ?? 'Maxischermo Sala'" />
         </div>
         <ion-buttons slot="end">
-          <ion-button (click)="timerSound.toggleMute()" [attr.aria-label]="timerSound.muted() ? 'Attiva audio gong' : 'Silenzia audio gong'">
+          <ion-button (click)="timerSound.toggleMute()">
             <ion-icon slot="start" [name]="timerSound.muted() ? 'volume-mute-outline' : 'volume-high-outline'" />
-            {{ timerSound.muted() ? 'MUTO' : 'GONG ON' }}
+            {{ timerSound.muted() ? 'Muto' : 'Audio ON' }}
           </ion-button>
           <ion-button (click)="config.toggleLocalThemeMode()">
             <ion-icon slot="start" name="contrast-outline" />
-            {{ config.activeMode() === 'dark' ? 'Acciaio' : 'Abisso' }}
+            {{ config.activeMode() === 'dark' ? 'Chiaro' : 'Sala Scuro' }}
           </ion-button>
           <ion-button (click)="toggleFullscreen()">
             <ion-icon slot="start" name="expand-outline" />
-            {{ isFullscreen() ? 'Esci' : 'Schermo Intero' }}
+            {{ isFullscreen() ? 'Esci' : 'Schermo intero' }}
           </ion-button>
         </ion-buttons>
       </ion-toolbar>
@@ -61,40 +57,30 @@ import { BrandMarkComponent } from '../../shared/brand-mark.component';
     <ion-content>
       <div class="tv-shell">
         @if (event(); as ev) {
-          <section class="pg-card pg-card-accent tv-timer-hero" [class.tv-expired]="eventsStore.isTimerExpired()">
+          <section class="pg-hero tv-timer-hero" [class.tv-expired]="eventsStore.isTimerExpired()">
             <div class="tv-hero-left">
-              <div class="pg-plaque-box" style="margin-bottom: 10px">
-                <div class="pg-row" style="gap: 8px; flex-wrap: wrap">
-                  <strong class="pg-display" style="font-size: 13px; letter-spacing: 0.08em">
-                    PESCECANE GRAND PRIX
-                  </strong>
-                  <span style="font-size: 11px; font-weight: 700; text-transform: uppercase">
-                    · {{ phaseLabel() }}
-                  </span>
-                </div>
-                <div class="pg-year-fraction" aria-label="20/26">
-                  <span>20</span>
-                  <span>26</span>
-                </div>
+              <div class="pg-row" style="gap: 8px; margin-bottom: 6px">
+                <span class="pg-badge pg-badge-accent">{{ phaseLabel() }}</span>
+                <span class="pg-badge">{{ statusLabel() }}</span>
               </div>
-              <h1 class="pg-poster-title tv-event-title">{{ ev.title }}</h1>
-              <div class="tv-meta-row pg-mono">
-                <span>ISCRITTI: {{ activePlayersCount() }}</span>
-                <span>TURNO: {{ ev.currentRoundNumber || 0 }} / {{ ev.plannedSwissRounds }}</span>
-                <span>STATO: {{ statusLabel() }}</span>
+              <h1 class="pg-display tv-event-title">{{ ev.title }}</h1>
+              <div class="tv-meta-row pg-muted">
+                <span>Iscritti: <strong class="pg-mono">{{ activePlayersCount() }}</strong></span>
+                <span>Turno: <strong class="pg-mono">{{ ev.currentRoundNumber || 0 }} / {{ ev.plannedSwissRounds }}</strong></span>
+                <span>{{ ev.locationMeta.venueName }}</span>
               </div>
             </div>
 
             <div class="tv-hero-clock">
-              <div class="pg-mono tv-clock-caption">
+              <div class="tv-clock-caption">
                 @if (eventsStore.isTimerExpired()) {
-                  TEMPO SCADUTO — ULTIMO GIRO AL TAVOLO
+                  Tempo scaduto — Ultimo giro al tavolo
                 } @else if (ev.timer.status === 'running') {
-                  TIMER TURNO IN CORSO
+                  Timer turno in corso
                 } @else if (ev.timer.status === 'paused') {
-                  TIMER IN PAUSA
+                  Timer in pausa
                 } @else {
-                  TIMER IN ATTESA AVVIO
+                  In attesa avvio turno
                 }
               </div>
               <div class="tv-clock-digits pg-mono">{{ eventsStore.timerFormatted() }}</div>
@@ -104,10 +90,12 @@ import { BrandMarkComponent } from '../../shared/brand-mark.component';
           @if (topAnnouncements().length > 0) {
             <section class="tv-announcements">
               @for (ann of topAnnouncements(); track ann.id) {
-                <div class="pg-card tv-ann-item" [class.tv-ann-alert]="ann.priority === 'alert'">
-                  <span class="pg-badge pg-badge-accent">{{ ann.priority === 'alert' ? 'AVVISO' : 'REGIA' }}</span>
+                <div class="pg-card tv-ann-item" [style.border-color]="ann.priority === 'alert' ? 'var(--pg-danger)' : 'var(--pg-border)'">
+                  <span class="pg-badge" [class.pg-badge-danger]="ann.priority === 'alert'" [class.pg-badge-accent]="ann.priority !== 'alert'">
+                    {{ ann.priority === 'alert' ? 'Avviso' : 'Regia' }}
+                  </span>
                   <span class="tv-ann-text">{{ ann.message }}</span>
-                  <span class="pg-mono tv-ann-author">— {{ ann.authorName }}</span>
+                  <span class="pg-muted" style="font-size: 12px">— {{ ann.authorName }}</span>
                 </div>
               }
             </section>
@@ -116,24 +104,28 @@ import { BrandMarkComponent } from '../../shared/brand-mark.component';
           <div class="tv-grid">
             <section class="pg-card tv-tables-panel">
               <div class="tv-panel-head">
-                <h2 class="pg-display">TAVOLI TURNO {{ ev.currentRoundNumber || 1 }}</h2>
-                <span class="pg-badge">{{ currentRoundMatches().length }} TAVOLI</span>
+                <h2 class="pg-display">Tavoli Turno {{ ev.currentRoundNumber || 1 }}</h2>
+                <span class="pg-badge">{{ currentRoundMatches().length }} tavoli</span>
               </div>
 
               @if (currentRoundMatches().length === 0) {
-                <div class="tv-empty pg-mono">
-                  Nessun tavolo generato per il turno attuale. In attesa della Regia.
+                <div class="tv-empty pg-muted">
+                  Nessun tavolo generato per il turno attuale.
                 </div>
               } @else {
                 <div class="tv-tables-grid">
                   @for (m of currentRoundMatches(); track m.id) {
-                    <article class="tv-table-card" [class.tv-table-confirmed]="m.status === 'confirmed'">
+                    <article class="pg-card-soft tv-table-card" [class.tv-table-confirmed]="m.status === 'confirmed'">
                       <div class="tv-table-top">
                         <span class="pg-mono tv-table-num">
-                          {{ m.bracketSlot ? m.bracketSlot : 'TAVOLO ' + m.tableNumber }}
+                          {{ m.bracketSlot ? m.bracketSlot : 'Tavolo ' + m.tableNumber }}
                         </span>
-                        <span class="pg-badge" [class.pg-badge-accent]="m.status === 'reported_pending'">
-                          {{ m.status === 'confirmed' ? 'CHIUSO' : m.status === 'reported_pending' ? 'DA CONFERMARE' : 'IN CORSO' }}
+                        <span
+                          class="pg-badge"
+                          [class.pg-badge-warning]="m.status === 'reported_pending'"
+                          [class.pg-badge-success]="m.status === 'confirmed'"
+                        >
+                          {{ m.status === 'confirmed' ? 'Chiuso' : m.status === 'reported_pending' ? 'Da confermare' : 'In corso' }}
                         </span>
                       </div>
                       <ul class="tv-players-list">
@@ -147,11 +139,11 @@ import { BrandMarkComponent } from '../../shared/brand-mark.component';
                         }
                       </ul>
                       @if (m.confirmedResult; as res) {
-                        <div class="tv-result-foot pg-mono">
+                        <div class="tv-result-foot">
                           @if (res.outcomeType === 'draw') {
-                            PAREGGIO
+                            Pareggio
                           } @else {
-                            VINCITORE: {{ winnerName(m.players, res.winnerUid) }}
+                            Vince: {{ winnerName(m.players, res.winnerUid) }}
                           }
                         </div>
                       }
@@ -163,16 +155,16 @@ import { BrandMarkComponent } from '../../shared/brand-mark.component';
 
             <section class="pg-card tv-standings-panel">
               <div class="tv-panel-head">
-                <h2 class="pg-display">{{ ev.hasTop8Draft ? 'CORSA TOP 8 DRAFT' : 'CLASSIFICA LIVE' }}</h2>
-                <span class="pg-badge pg-badge-accent">LIVE</span>
+                <h2 class="pg-display">{{ ev.hasTop8Draft ? 'Corsa Top 8 Draft' : 'Classifica Live' }}</h2>
+                <span class="pg-badge pg-badge-accent">Live</span>
               </div>
 
               @if (standings().length === 0) {
-                <div class="tv-empty pg-mono">Classifica disponibile al termine del Turno 1.</div>
+                <div class="tv-empty pg-muted">Classifica disponibile al termine del Turno 1.</div>
               } @else {
                 <div class="tv-standings-list">
                   @for (row of standings().slice(0, 12); track row.uid) {
-                    <div class="tv-rank-row" [class.tv-top8-cut]="ev.hasTop8Draft && row.rank <= 8">
+                    <div class="pg-card-soft tv-rank-row" [class.tv-top8-cut]="ev.hasTop8Draft && row.rank <= 8">
                       <span class="pg-mono tv-rank-pos">#{{ row.rank }}</span>
                       <div class="tv-rank-player">
                         <strong>{{ row.registration.nickname }}</strong>
@@ -180,7 +172,7 @@ import { BrandMarkComponent } from '../../shared/brand-mark.component';
                           <span class="tv-rank-cmd">{{ row.registration.commander?.name }}</span>
                         }
                       </div>
-                      <span class="pg-mono tv-rank-pts">{{ row.stats.points }} PT</span>
+                      <span class="pg-mono tv-rank-pts">{{ row.stats.points }} pt</span>
                       <span class="pg-mono tv-rank-omw">{{ (row.stats.omwPercent * 100) | number: '1.0-0' }}%</span>
                     </div>
                   }
@@ -189,7 +181,7 @@ import { BrandMarkComponent } from '../../shared/brand-mark.component';
             </section>
           </div>
         } @else {
-          <div class="pg-card tv-empty pg-mono">Nessun evento attivo configurato.</div>
+          <div class="pg-card tv-empty pg-muted">Nessun evento attivo configurato.</div>
         }
       </div>
     </ion-content>
@@ -199,24 +191,12 @@ import { BrandMarkComponent } from '../../shared/brand-mark.component';
       .tv-brand-slot {
         display: flex;
         align-items: center;
-        gap: 10px;
         padding-left: 8px;
       }
-      .tv-brand-title {
-        display: flex;
-        flex-direction: column;
-        line-height: 1.05;
-      }
-      .tv-kicker {
-        font-size: 0.65rem;
-        letter-spacing: 0.14em;
-        color: var(--pg-brass);
-        font-weight: 700;
-      }
       .tv-shell {
-        max-width: 1480px;
+        max-width: 1460px;
         margin: 0 auto;
-        padding: 16px;
+        padding: 18px;
         display: flex;
         flex-direction: column;
         gap: 16px;
@@ -227,55 +207,43 @@ import { BrandMarkComponent } from '../../shared/brand-mark.component';
         justify-content: space-between;
         align-items: center;
         gap: 20px;
-        padding: 20px 24px;
+        padding: 22px 26px;
       }
       .tv-timer-hero.tv-expired {
         border-color: var(--pg-danger);
-        background: rgba(185, 28, 28, 0.14);
-      }
-      .tv-plaque-row {
-        display: flex;
-        align-items: center;
-        gap: 14px;
-      }
-      .tv-phase-label {
-        font-size: 0.78rem;
-        letter-spacing: 0.12em;
-        color: var(--pg-brass);
-        font-weight: 700;
+        background: var(--pg-danger-soft);
       }
       .tv-event-title {
-        margin: 2px 0 0;
-        font-size: clamp(1.35rem, 2.8vw, 2.2rem);
+        font-size: clamp(1.4rem, 2.8vw, 2.2rem);
       }
       .tv-meta-row {
         display: flex;
         flex-wrap: wrap;
-        gap: 14px;
-        margin-top: 10px;
-        font-size: 0.85rem;
-        font-weight: 700;
-        color: var(--pg-text-muted);
+        gap: 16px;
+        margin-top: 8px;
+        font-size: 0.9rem;
       }
       .tv-hero-clock {
         text-align: right;
         margin-left: auto;
       }
       .tv-clock-caption {
-        font-size: 0.78rem;
-        font-weight: 700;
-        letter-spacing: 0.1em;
-        color: var(--pg-brass);
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: var(--pg-text-muted);
       }
       .tv-expired .tv-clock-caption,
       .tv-expired .tv-clock-digits {
         color: var(--pg-danger);
       }
       .tv-clock-digits {
-        font-size: clamp(3.2rem, 8vw, 6.2rem);
+        font-size: clamp(3.2rem, 8vw, 6rem);
         font-weight: 700;
-        line-height: 0.95;
-        letter-spacing: 0.04em;
+        line-height: 0.96;
+        color: var(--pg-accent);
+      }
+      [data-style='pub_dark'] .tv-clock-digits {
+        color: var(--pg-text);
       }
       .tv-announcements {
         display: flex;
@@ -287,18 +255,11 @@ import { BrandMarkComponent } from '../../shared/brand-mark.component';
         flex-wrap: wrap;
         align-items: center;
         gap: 10px;
-        padding: 10px 14px;
-      }
-      .tv-ann-alert {
-        border-color: var(--pg-danger);
+        padding: 12px 16px;
       }
       .tv-ann-text {
         font-weight: 600;
         flex: 1;
-      }
-      .tv-ann-author {
-        font-size: 0.78rem;
-        color: var(--pg-text-muted);
       }
       .tv-grid {
         display: grid;
@@ -317,20 +278,18 @@ import { BrandMarkComponent } from '../../shared/brand-mark.component';
       }
       .tv-tables-panel,
       .tv-standings-panel {
-        padding: 16px;
+        padding: 18px;
       }
       .tv-panel-head {
         display: flex;
         justify-content: space-between;
         align-items: center;
-        margin-bottom: 12px;
-        padding-bottom: 8px;
-        border-bottom: 2px solid var(--pg-border);
+        margin-bottom: 14px;
+        padding-bottom: 10px;
+        border-bottom: 1px solid var(--pg-border);
       }
       .tv-panel-head h2 {
-        margin: 0;
         font-size: 1.05rem;
-        letter-spacing: 0.04em;
       }
       .tv-tables-grid {
         display: grid;
@@ -338,13 +297,10 @@ import { BrandMarkComponent } from '../../shared/brand-mark.component';
         gap: 12px;
       }
       .tv-table-card {
-        border: 2px solid var(--pg-border);
-        background: var(--pg-surface-elevated);
-        padding: 10px 12px;
-        box-shadow: 3px 3px 0 var(--pg-shadow-color);
+        padding: 12px;
       }
       .tv-table-confirmed {
-        opacity: 0.88;
+        opacity: 0.85;
       }
       .tv-table-top {
         display: flex;
@@ -354,7 +310,7 @@ import { BrandMarkComponent } from '../../shared/brand-mark.component';
       }
       .tv-table-num {
         font-weight: 700;
-        font-size: 0.9rem;
+        font-size: 0.92rem;
       }
       .tv-players-list {
         list-style: none;
@@ -367,45 +323,44 @@ import { BrandMarkComponent } from '../../shared/brand-mark.component';
       .tv-players-list li {
         display: flex;
         flex-direction: column;
-        padding: 4px 6px;
+        padding: 5px 8px;
+        border-radius: 8px;
         border-left: 3px solid var(--pg-border);
       }
       .tv-players-list li.tv-winner {
-        border-left-color: var(--pg-brass);
-        background: rgba(200, 150, 42, 0.14);
+        border-left-color: var(--pg-gold);
+        background: var(--pg-gold-soft);
       }
       .tv-player-name {
-        font-weight: 700;
+        font-weight: 600;
         font-size: 0.95rem;
       }
       .tv-commander-sub {
-        font-size: 0.74rem;
+        font-size: 0.76rem;
         color: var(--pg-text-muted);
       }
       .tv-result-foot {
         margin-top: 8px;
         padding-top: 6px;
-        border-top: 1px solid var(--pg-border);
-        font-size: 0.75rem;
+        border-top: 1px solid var(--pg-border-subtle);
+        font-size: 0.78rem;
         font-weight: 700;
-        color: var(--pg-brass);
+        color: var(--pg-gold-ink);
       }
       .tv-standings-list {
         display: flex;
         flex-direction: column;
-        gap: 6px;
+        gap: 8px;
       }
       .tv-rank-row {
         display: grid;
         grid-template-columns: 44px 1fr auto auto;
         align-items: center;
         gap: 8px;
-        padding: 8px 10px;
-        border: 2px solid var(--pg-border);
-        background: var(--pg-surface-elevated);
+        padding: 9px 12px;
       }
       .tv-rank-row.tv-top8-cut {
-        border-left: 5px solid var(--pg-brass);
+        border-left: 4px solid var(--pg-gold);
       }
       .tv-rank-pos {
         font-weight: 700;
@@ -422,7 +377,7 @@ import { BrandMarkComponent } from '../../shared/brand-mark.component';
         text-overflow: ellipsis;
       }
       .tv-rank-cmd {
-        font-size: 0.74rem;
+        font-size: 0.75rem;
         color: var(--pg-text-muted);
         white-space: nowrap;
         overflow: hidden;
@@ -439,7 +394,6 @@ import { BrandMarkComponent } from '../../shared/brand-mark.component';
       .tv-empty {
         padding: 20px;
         text-align: center;
-        color: var(--pg-text-muted);
       }
     `,
   ],
@@ -453,7 +407,9 @@ export class TvPage {
   readonly event = this.eventsStore.activeEvent;
 
   readonly activePlayersCount = computed(
-    () => this.eventsStore.registrations().filter((r) => r.status !== 'waitlisted' && r.status !== 'dropped').length,
+    () =>
+      this.eventsStore.registrations().filter((r) => r.status !== 'waitlisted' && r.status !== 'dropped')
+        .length,
   );
 
   readonly standings = computed(() => this.eventsStore.standings().ranked);
@@ -477,28 +433,30 @@ export class TvPage {
 
   readonly phaseLabel = computed(() => {
     const ev = this.event();
-    if (!ev) return 'GRAND PRIX';
-    if (ev.status === 'top8_active') {
-      return 'FASE TOP 8 DRAFT';
+    if (!ev) return 'Grand Prix';
+    if (ev.status === 'top8_active' || ev.status === 'top8_draft_seating') {
+      return 'Fase Top 8 Draft';
     }
-    return ev.formatCategory === 'limited' ? 'LIMITED DRAFT' : 'COMMANDER BRACKET 2';
+    return ev.formatCategory === 'limited' ? 'Limited Draft' : 'Commander Bracket 2';
   });
 
   readonly statusLabel = computed(() => {
     const st = this.event()?.status;
     switch (st) {
       case 'swiss_active':
-        return 'SVIZZERA LIVE';
+        return 'Svizzera Live';
+      case 'top8_draft_seating':
+        return 'Top 8 Seating';
       case 'top8_active':
-        return 'TOP 8 DRAFT';
+        return 'Top 8 Eliminazione';
       case 'check_in':
-        return 'CHECK-IN';
+        return 'Check-in';
       case 'completed':
-        return 'CONCLUSO';
+        return 'Concluso';
       case 'registration_open':
-        return 'ISCRIZIONI APERTE';
+        return 'Iscrizioni aperte';
       default:
-        return st ?? 'BOZZA';
+        return 'In preparazione';
     }
   });
 

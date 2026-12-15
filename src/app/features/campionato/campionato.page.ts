@@ -1,4 +1,4 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -43,75 +43,60 @@ import { ScrollMemoryDirective } from '../../shared/scroll-memory.directive';
           <app-back-button />
         </ion-buttons>
         <ion-title>
-          <app-brand-mark [size]="26" />
+          <app-brand-mark [size]="24" label="Campionato" />
         </ion-title>
-        <ion-buttons slot="end">
-          <button
-            type="button"
-            class="pg-btn pg-btn-ghost pg-btn-sm"
-            (click)="config.toggleLocalThemeMode()"
-          >
-            <ion-icon name="contrast-outline" />
-            <span>{{ config.activeMode() === 'light' ? 'Abisso' : 'Acciaio' }}</span>
-          </button>
-        </ion-buttons>
       </ion-toolbar>
     </ion-header>
 
     <ion-content appScrollMemory>
       <div class="pg-container pg-stack">
         @if (!config.appConfig().annualChampionshipEnabled && auth.isSupermaster()) {
-          <div class="pg-card pg-card-accent pg-row-between" style="flex-wrap: wrap">
+          <div class="pg-card-soft pg-row-between" style="flex-wrap: wrap">
             <div>
-              <span class="pg-badge pg-badge-accent">MODALITÀ ANTEPRIMA SUPERMASTER</span>
+              <span class="pg-badge pg-badge-accent">Anteprima Supermaster</span>
               <div class="pg-muted" style="margin-top: 4px">
-                Questa sezione è completamente nascosta a giocatori e Master finché non accendi il Feature Flag in Dev Console.
+                Sezione nascosta ai giocatori finché non attivi il flag nel Pannello di Controllo.
               </div>
             </div>
             @if (isDevEnv) {
-              <button class="pg-btn pg-btn-sm" (click)="seedDemoLedger()">
-                Genera Dati Demo Campionato
+              <button type="button" class="pg-btn pg-btn-sm pg-btn-soft" (click)="seedDemoLedger()">
+                Genera Dati Demo
               </button>
             }
           </div>
         }
 
-        <div class="pg-masthead pg-stack">
-          <div class="pg-plaque-box">
-            <div class="pg-row" style="gap: 8px; flex-wrap: wrap">
-              <strong class="pg-display" style="font-size: 13px; letter-spacing: 0.08em">
-                CIRCUITO TERRITORIALE
-              </strong>
-              <span style="font-size: 11px; font-weight: 700; text-transform: uppercase">
-                · CLASSIFICHE SEPARATE COMMANDER &amp; LIMITED
-              </span>
-            </div>
-            <div class="pg-year-fraction" aria-label="20/26">
-              <span>20</span>
-              <span>26</span>
-            </div>
-          </div>
+        <div class="pg-hero pg-stack">
           <div class="pg-row-between" style="flex-wrap: wrap">
-            <div class="pg-row" style="gap: 12px; align-items: center">
-              <app-brand-mark [size]="40" [showLabel]="false" />
-              <h1 class="pg-poster-title" style="font-size: 24px">CAMPIONATO ANNUALE</h1>
+            <div>
+              <span class="pg-kicker">Circuito territoriale</span>
+              <h1 class="pg-display" style="font-size: 22px; margin-top: 2px">Campionato Annuale</h1>
             </div>
-            <span class="pg-badge pg-mono">
-              Eventi contati: {{ leaderboard().totalEventsCount }}
-            </span>
+            <div class="pg-row" style="gap: 8px">
+              <span class="pg-badge pg-mono">{{ leaderboard().totalEventsCount }} eventi</span>
+              <button
+                type="button"
+                class="pg-btn pg-btn-sm pg-btn-ghost"
+                (click)="showFilters.set(!showFilters())"
+              >
+                <span>Filtri</span>
+                <ion-icon [name]="showFilters() ? 'chevron-up-outline' : 'chevron-down-outline'" />
+              </button>
+            </div>
           </div>
 
-          <!-- Track Switch: Strictly separated Commander vs Limited -->
-          <div class="pg-seg-bar">
+          <div class="pg-pill-bar">
             <button
-              class="pg-seg-btn"
+              type="button"
+              class="pg-pill-btn"
               [class.active]="formatTrack() === 'commander'"
               (click)="setTrack('commander')"
             >
               Classifica Commander
             </button>
             <button
-              class="pg-seg-btn"
+              type="button"
+              class="pg-pill-btn"
               [class.active]="formatTrack() === 'limited'"
               (click)="setTrack('limited')"
             >
@@ -119,76 +104,77 @@ import { ScrollMemoryDirective } from '../../shared/scroll-memory.directive';
             </button>
           </div>
 
-          <!-- Territorial Filters -->
-          <div class="pg-grid-3">
-            <div class="pg-field">
-              <label class="pg-label">Stagione</label>
-              <select
-                class="pg-select"
-                [ngModel]="selectedSeason()"
-                (ngModelChange)="updateFilters({ season: $event })"
-              >
-                @for (s of venuesUsers.seasons(); track s.id) {
-                  <option [value]="s.id">{{ s.name }}</option>
-                }
-              </select>
-            </div>
-
-            <div class="pg-field">
-              <label class="pg-label">Nazione / Città</label>
-              <div class="pg-row">
+          @if (showFilters()) {
+            <div class="pg-grid-3">
+              <div class="pg-field">
+                <label class="pg-label">Stagione</label>
                 <select
                   class="pg-select"
-                  [ngModel]="selectedCountry()"
-                  (ngModelChange)="updateFilters({ country: $event, city: null, district: null })"
+                  [ngModel]="selectedSeason()"
+                  (ngModelChange)="updateFilters({ season: $event })"
                 >
-                  <option value="">Tutte</option>
-                  @for (c of distinctCountries(); track c) {
-                    <option [value]="c">{{ c }}</option>
-                  }
-                </select>
-                <select
-                  class="pg-select"
-                  [ngModel]="selectedCity()"
-                  (ngModelChange)="updateFilters({ city: $event, district: null })"
-                >
-                  <option value="">Tutte le Città</option>
-                  @for (c of distinctCities(); track c) {
-                    <option [value]="c">{{ c }}</option>
+                  @for (s of venuesUsers.seasons(); track s.id) {
+                    <option [value]="s.id">{{ s.name }}</option>
                   }
                 </select>
               </div>
-            </div>
 
-            <div class="pg-field">
-              <label class="pg-label">Quartiere / Negozio</label>
-              <div class="pg-row">
-                <select
-                  class="pg-select"
-                  [ngModel]="selectedDistrict()"
-                  (ngModelChange)="updateFilters({ district: $event })"
-                >
-                  <option value="">Tutti i Quartieri</option>
-                  @for (d of distinctDistricts(); track d) {
-                    <option [value]="d">{{ d }}</option>
-                  }
-                </select>
-                <select
-                  class="pg-select"
-                  [ngModel]="selectedVenueId()"
-                  (ngModelChange)="updateFilters({ venue: $event })"
-                >
-                  <option value="">Tutti i Negozi</option>
-                  @for (v of venuesUsers.venues(); track v.id) {
-                    <option [value]="v.id">{{ v.name }}</option>
-                  }
-                </select>
+              <div class="pg-field">
+                <label class="pg-label">Nazione / Città</label>
+                <div class="pg-row">
+                  <select
+                    class="pg-select"
+                    [ngModel]="selectedCountry()"
+                    (ngModelChange)="updateFilters({ country: $event, city: null, district: null })"
+                  >
+                    <option value="">Tutte</option>
+                    @for (c of distinctCountries(); track c) {
+                      <option [value]="c">{{ c }}</option>
+                    }
+                  </select>
+                  <select
+                    class="pg-select"
+                    [ngModel]="selectedCity()"
+                    (ngModelChange)="updateFilters({ city: $event, district: null })"
+                  >
+                    <option value="">Tutte le Città</option>
+                    @for (c of distinctCities(); track c) {
+                      <option [value]="c">{{ c }}</option>
+                    }
+                  </select>
+                </div>
+              </div>
+
+              <div class="pg-field">
+                <label class="pg-label">Quartiere / Negozio</label>
+                <div class="pg-row">
+                  <select
+                    class="pg-select"
+                    [ngModel]="selectedDistrict()"
+                    (ngModelChange)="updateFilters({ district: $event })"
+                  >
+                    <option value="">Tutti</option>
+                    @for (d of distinctDistricts(); track d) {
+                      <option [value]="d">{{ d }}</option>
+                    }
+                  </select>
+                  <select
+                    class="pg-select"
+                    [ngModel]="selectedVenueId()"
+                    (ngModelChange)="updateFilters({ venue: $event })"
+                  >
+                    <option value="">Tutti i Negozi</option>
+                    @for (v of venuesUsers.venues(); track v.id) {
+                      <option [value]="v.id">{{ v.name }}</option>
+                    }
+                  </select>
+                </div>
               </div>
             </div>
-          </div>
+          }
         </div>
 
-        <!-- Leaderboard Table -->
+        <!-- Leaderboard -->
         <div class="pg-card pg-stack">
           <div class="pg-table-wrap">
             <table class="pg-table">
@@ -196,18 +182,24 @@ import { ScrollMemoryDirective } from '../../shared/scroll-memory.directive';
                 <tr>
                   <th>#</th>
                   <th>Giocatore</th>
-                  <th>PT Stagione</th>
+                  <th>Punti</th>
                   <th>Presenza</th>
-                  <th>Eventi / Tavoli</th>
+                  <th>Eventi</th>
                   <th>W-D-L</th>
                   <th>Top 8</th>
-                  <th>{{ formatTrack() === 'commander' ? 'Comandante Principale' : 'Badge' }}</th>
+                  <th>{{ formatTrack() === 'commander' ? 'Comandante' : 'Badge' }}</th>
                 </tr>
               </thead>
               <tbody>
                 @for (row of leaderboard().rows; track row.uid) {
                   <tr>
-                    <td class="pg-mono" style="font-weight: 700">{{ row.rank }}</td>
+                    <td class="pg-mono" style="font-weight: 700">
+                      @if (row.rank <= 3) {
+                        <span class="pg-badge pg-badge-gold">{{ row.rank }}°</span>
+                      } @else {
+                        {{ row.rank }}
+                      }
+                    </td>
                     <td>
                       <strong>{{ row.nickname }}</strong>
                       @for (b of row.specialBadges; track b) {
@@ -218,7 +210,7 @@ import { ScrollMemoryDirective } from '../../shared/scroll-memory.directive';
                       {{ row.totalPoints }}
                     </td>
                     <td class="pg-mono pg-muted">{{ row.participationPointsTotal }}</td>
-                    <td class="pg-mono">{{ row.eventsPlayed }} / {{ row.tablesOrMatchesPlayed }}</td>
+                    <td class="pg-mono">{{ row.eventsPlayed }}</td>
                     <td class="pg-mono">{{ row.wins }}-{{ row.draws }}-{{ row.losses }}</td>
                     <td class="pg-mono">{{ row.top8Count }}</td>
                     <td>
@@ -239,7 +231,7 @@ import { ScrollMemoryDirective } from '../../shared/scroll-memory.directive';
                 } @empty {
                   <tr>
                     <td colspan="8" class="pg-muted">
-                      Nessun risultato registrato per questi filtri. I dati vengono salvati automaticamente alla chiusura di ogni torneo.
+                      Nessun risultato registrato per questi filtri. I punti si salvano alla chiusura di ogni torneo.
                     </td>
                   </tr>
                 }
@@ -248,17 +240,15 @@ import { ScrollMemoryDirective } from '../../shared/scroll-memory.directive';
           </div>
         </div>
 
-        <!-- Meta & Color Breakdown -->
+        <!-- Meta & Colors -->
         <div class="pg-grid-2">
           <div class="pg-card pg-stack">
-            <h3 class="pg-display">Distribuzione Identità Colori</h3>
-            <div class="pg-row" style="flex-wrap: wrap; gap: 10px">
+            <h3 class="pg-display">Distribuzione Colori</h3>
+            <div class="pg-row" style="flex-wrap: wrap; gap: 8px">
               @for (c of ['W', 'U', 'B', 'R', 'G', 'C']; track c) {
-                <div class="pg-card-raised pg-row" style="padding: 8px 12px">
+                <div class="pg-card-soft pg-row" style="padding: 8px 12px">
                   <span class="pg-pip pg-pip-{{ c }}">{{ c }}</span>
-                  <span class="pg-mono" style="font-weight: 700">
-                    {{ leaderboard().colorCounts[c] }}
-                  </span>
+                  <span class="pg-mono" style="font-weight: 700">{{ leaderboard().colorCounts[c] }}</span>
                 </div>
               }
             </div>
@@ -266,11 +256,11 @@ import { ScrollMemoryDirective } from '../../shared/scroll-memory.directive';
 
           @if (formatTrack() === 'commander') {
             <div class="pg-card pg-stack">
-              <h3 class="pg-display">Meta Comandanti più Giocati</h3>
+              <h3 class="pg-display">Comandanti più giocati</h3>
               @for (m of leaderboard().metaCommanders.slice(0, 6); track m.label) {
-                <div class="pg-row-between" style="border-bottom: 1px solid var(--pg-border); padding-bottom: 4px">
-                  <span>{{ m.label }}</span>
-                  <span class="pg-mono pg-muted">{{ m.count }} presenze · {{ m.wins }} vittorie</span>
+                <div class="pg-row-between" style="border-bottom: 1px solid var(--pg-border-subtle); padding-bottom: 6px">
+                  <span style="font-weight: 500">{{ m.label }}</span>
+                  <span class="pg-mono pg-muted">{{ m.count }} pres. · {{ m.wins }} win</span>
                 </div>
               } @empty {
                 <div class="pg-muted">In attesa di dati Comandanti.</div>
@@ -290,6 +280,7 @@ export class CampionatoPage {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
+  readonly showFilters = signal(false);
   private readonly queryParams = toSignal(this.route.queryParamMap);
 
   readonly formatTrack = computed<'commander' | 'limited'>(() =>
@@ -424,7 +415,7 @@ export class CampionatoPage {
         district: 'Centro',
         uid: 'demo-u2',
         nickname: 'Luca V.',
-        commanderName: 'Yuriko, the Tiger\'s Shadow',
+        commanderName: "Yuriko, the Tiger's Shadow",
         colorIdentity: ['U', 'B'],
         tablesOrMatchesPlayed: 3,
         wins: 0,
@@ -461,14 +452,14 @@ export class CampionatoPage {
         draws: 0,
         losses: 0,
         finalRank: 1,
-        madeTop8: false,
+        madeTop8: true,
         wonEvent: true,
         rawParticipationPoints: 6,
         rawResultPoints: 9,
         rawPlacementBonus: 4,
         tierMultiplier: 1,
         totalChampionshipPoints: 19,
-        specialBadges: [],
+        specialBadges: ['3-0 Draft'],
         createdAt: now,
       },
     ];

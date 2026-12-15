@@ -118,7 +118,7 @@ export class NavigationHistoryService {
 
     if (path.startsWith('/backoffice')) {
       const tab = params.get('tab');
-      if (tab === 'dev') return 'Dev Console';
+      if (tab === 'dev') return 'Pannello & Stili';
       if (tab === 'regole') return 'Gestione Banlist';
       if (tab === 'evento') return 'Setup Evento';
       return 'Regia';
@@ -127,7 +127,8 @@ export class NavigationHistoryService {
       const view = params.get('view');
       if (view === 'standings') return 'Classifica';
       if (view === 'players') return "Chi c'è";
-      if (view === 'hub') return 'Hub Evento';
+      if (view === 'hub') return 'Info Evento';
+      if (view === 'live') return 'Il tuo turno';
       return 'Evento';
     }
     if (path.startsWith('/tabs/regole')) {

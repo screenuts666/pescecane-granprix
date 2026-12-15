@@ -44,7 +44,7 @@ describe('NavigationHistoryService', () => {
     expect(service.lastTabUrl('evento', '/tabs/evento')).toBe('/tabs/evento?view=standings');
     expect(service.lastAppUrlBeforeBackoffice()).toBe('/tabs/profilo');
     expect(service.describeUrl('/tabs/evento?view=standings')).toBe('Classifica');
-    expect(service.describeUrl('/backoffice?tab=dev')).toBe('Dev Console');
+    expect(service.describeUrl('/backoffice?tab=dev')).toBe('Pannello & Stili');
   });
 
   it('persists and restores history from sessionStorage across page reloads', async () => {
