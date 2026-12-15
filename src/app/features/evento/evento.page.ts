@@ -15,12 +15,10 @@ import {
   EventDoc,
   MatchDoc,
   MatchOutcome,
-  RegistrationDoc,
 } from '../../core/models/firestore.models';
 import { AuthStore } from '../../core/services/auth.store';
 import { EventsStore } from '../../core/services/events.store';
 import { NavigationHistoryService } from '../../core/services/navigation-history.service';
-import { BackButtonComponent } from '../../shared/back-button.component';
 import { BrandMarkComponent } from '../../shared/brand-mark.component';
 import {
   CommanderPickResult,
@@ -29,7 +27,7 @@ import {
 import { ReportResultModalComponent } from '../../shared/report-result-modal.component';
 import { ScrollMemoryDirective } from '../../shared/scroll-memory.directive';
 
-type EventoSubView = 'live' | 'tables' | 'standings' | 'players' | 'hub';
+type LeftPanelTab = 'players' | 'tables' | 'hub';
 
 @Component({
   selector: 'app-evento-page',
@@ -44,25 +42,22 @@ type EventoSubView = 'live' | 'tables' | 'standings' | 'players' | 'hub';
     IonContent,
     IonIcon,
     BrandMarkComponent,
-    BackButtonComponent,
     CommanderPickerModalComponent,
     ReportResultModalComponent,
     ScrollMemoryDirective,
   ],
   template: `
-    <ion-header>
+    <!-- Mobile-only Header (Desktop uses top navbar in ShellComponent) -->
+    <ion-header class="pg-mobile-page-header">
       <ion-toolbar>
-        <ion-buttons slot="start">
-          <app-back-button />
-        </ion-buttons>
         <ion-title>
-          <app-brand-mark [size]="24" />
+          <app-brand-mark [size]="24" label="Pescecane GP" />
         </ion-title>
         <ion-buttons slot="end">
           @if (auth.isAnyMaster()) {
-            <a class="pg-btn pg-btn-soft pg-btn-sm" routerLink="/backoffice">
+            <a class="pg-btn pg-btn-sm pg-btn-gold" routerLink="/backoffice">
               <ion-icon name="settings-outline" />
-              <span>Regia</span>
+              <span>Plancia</span>
             </a>
           }
         </ion-buttons>
@@ -71,7 +66,6 @@ type EventoSubView = 'live' | 'tables' | 'standings' | 'players' | 'hub';
 
     <ion-content appScrollMemory>
       <div class="pg-container pg-stack">
-        <!-- Event Selector when multiple Commander events exist -->
         @if (eventsStore.commanderEvents().length > 1) {
           <select
             class="pg-select"
@@ -88,41 +82,88 @@ type EventoSubView = 'live' | 'tables' | 'standings' | 'players' | 'hub';
           <div class="pg-card pg-row-between" style="border-color: var(--pg-danger)">
             <span style="color: var(--pg-danger); font-size: 13px">{{ actionError() }}</span>
             <button type="button" class="pg-btn pg-btn-sm pg-btn-ghost" (click)="actionError.set(null)">
-              Chiudi
+              OK
             </button>
           </div>
         }
 
-        <!-- Live Master Announcements -->
         @for (ann of eventsStore.announcements(); track ann.id) {
           <div
-            class="pg-card pg-row-between"
-            [style.border-color]="ann.priority === 'alert' ? 'var(--pg-danger)' : 'var(--pg-border)'"
+            class="pg-card pg-row"
+            style="gap: 10px"
+            [style.border-color]="ann.priority === 'alert' ? 'var(--pg-danger)' : 'var(--pg-accent)'"
           >
-            <div class="pg-row" style="gap: 10px">
-              <span class="pg-badge" [class.pg-badge-danger]="ann.priority === 'alert'" [class.pg-badge-accent]="ann.priority !== 'alert'">
-                {{ ann.priority === 'alert' ? 'Urgente' : 'Master' }}
-              </span>
-              <span style="font-size: 14px; font-weight: 500">{{ ann.message }}</span>
-            </div>
+            <span class="pg-badge" [class.pg-badge-danger]="ann.priority === 'alert'" [class.pg-badge-accent]="ann.priority !== 'alert'">
+              {{ ann.priority === 'alert' ? 'Avviso' : 'Master' }}
+            </span>
+            <span style="font-size: 14px; font-weight: 500">{{ ann.message }}</span>
           </div>
         }
 
         @if (eventsStore.activeEvent(); as ev) {
-          <!-- ==================== LIVE MODE: ACTIVE TABLE HERO ==================== -->
-          @if (phaseMode() === 'live' && eventsStore.myActiveMatch(); as myMatch) {
+          <!-- ==================== 1. EVENT HEADER + 4-STAGE PROGRESS ==================== -->
+          <div class="pg-hero pg-stack" style="gap: 14px">
+            <div class="pg-row-between" style="flex-wrap: wrap; align-items: flex-start">
+              <div>
+                <div class="pg-row" style="gap: 8px; flex-wrap: wrap; margin-bottom: 6px">
+                  <span class="pg-badge pg-badge-accent">
+                    Commander Bracket 2{{ ev.hasTop8Draft ? ' + Top 8 Draft' : '' }}
+                  </span>
+                  <span class="pg-badge pg-badge-gold">{{ phaseSummary(ev) }}</span>
+                </div>
+                <h1 class="pg-display" style="font-size: 25px">{{ ev.title }}</h1>
+                <div class="pg-muted" style="margin-top: 3px">
+                  {{ ev.locationMeta.venueName }} · {{ ev.locationMeta.city }}
+                </div>
+              </div>
+
+              <div class="pg-row" style="gap: 8px">
+                <div class="pg-card-soft" style="text-align: center; padding: 8px 14px">
+                  <div class="pg-mono" style="font-size: 19px; font-weight: 700">
+                    {{ ev.registeredCount }}{{ ev.maxCapacity ? '/' + ev.maxCapacity : '' }}
+                  </div>
+                  <div class="pg-label" style="font-size: 11px">Iscritti</div>
+                </div>
+                <div class="pg-card-soft" style="text-align: center; padding: 8px 14px">
+                  <div class="pg-mono" style="font-size: 19px; font-weight: 700; color: var(--pg-success)">
+                    {{ ev.checkedInCount }}
+                  </div>
+                  <div class="pg-label" style="font-size: 11px">Presenti</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Visual 4-Stage Progress Bar -->
+            <div class="pg-progress-track">
+              <div class="pg-progress-stage" [class.done]="stageIndex(ev) > 1" [class.active]="stageIndex(ev) === 1">
+                <span>1. Iscrizioni</span>
+              </div>
+              <div class="pg-progress-stage" [class.done]="stageIndex(ev) > 2" [class.active]="stageIndex(ev) === 2">
+                <span>2. Check-in</span>
+              </div>
+              <div class="pg-progress-stage" [class.done]="stageIndex(ev) > 3" [class.active]="stageIndex(ev) === 3">
+                <span>3. Svizzera</span>
+              </div>
+              <div class="pg-progress-stage" [class.done]="stageIndex(ev) > 4" [class.active]="stageIndex(ev) === 4">
+                <span>{{ ev.hasTop8Draft ? '4. Top 8 Draft' : '4. Finale' }}</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- ==================== 2. PROTAGONIST CARD (YOUR MATCH OR SIGNUP) ==================== -->
+          @if (isLivePhase(ev) && eventsStore.myActiveMatch(); as myMatch) {
             <div class="pg-match-hero">
               <div class="pg-match-hero-top pg-row-between" style="flex-wrap: wrap">
                 <div>
-                  <div style="font-size: 12px; opacity: 0.85; font-weight: 600">
-                    Turno {{ myMatch.roundNumber }} · {{ myMatch.matchType === 'duel_bo3' ? 'Top 8 Draft Bo3' : 'Tavolo Commander' }}
+                  <div style="font-size: 12px; opacity: 0.88; font-weight: 600">
+                    Il tuo tavolo · Turno {{ myMatch.roundNumber }}
                   </div>
-                  <div class="pg-display" style="font-size: 26px; color: inherit; margin-top: 2px">
+                  <div class="pg-display" style="font-size: 26px; color: #ffffff; margin-top: 2px">
                     {{ myMatch.bracketSlot ? myMatch.bracketSlot : 'Tavolo ' + myMatch.tableNumber }}
                   </div>
                 </div>
                 <div style="text-align: right">
-                  <div style="font-size: 11px; opacity: 0.82; font-weight: 600">Tempo rimasto</div>
+                  <div style="font-size: 11px; opacity: 0.85; font-weight: 600">Tempo turno</div>
                   <div class="pg-mono" style="font-size: 28px; font-weight: 700; line-height: 1.05">
                     {{ eventsStore.timerFormatted() }}
                   </div>
@@ -132,13 +173,17 @@ type EventoSubView = 'live' | 'tables' | 'standings' | 'players' | 'hub';
               <div class="pg-match-hero-body pg-stack">
                 @if (eventsStore.isTimerExpired()) {
                   <div class="pg-alert-expired">
-                    Tempo scaduto — Si conclude solo il turno del giocatore attivo.
+                    Tempo scaduto — Finisce solo il turno del giocatore attivo.
                   </div>
                 }
 
-                <div class="pg-stack" style="gap: 8px">
-                  @for (p of myMatch.players; track p.uid; let idx = $index) {
-                    <div class="pg-card-soft pg-row-between" style="padding: 10px 12px">
+                <div class="pg-grid-2" style="gap: 8px">
+                  @for (p of myMatch.players; track p.uid) {
+                    <div
+                      class="pg-card-soft pg-row-between"
+                      style="padding: 10px 12px"
+                      [class.pg-row-me]="p.uid === auth.firebaseUser()?.uid"
+                    >
                       <div class="pg-row" style="gap: 10px; min-width: 0">
                         @if (commanderImgByUid()[p.uid]; as imgUrl) {
                           <img class="pg-cmd-thumb-sm" [src]="imgUrl" [alt]="p.commanderName || p.nickname" />
@@ -148,11 +193,14 @@ type EventoSubView = 'live' | 'tables' | 'standings' | 'players' | 'hub';
                         <div style="min-width: 0">
                           <div class="pg-row" style="gap: 6px; flex-wrap: wrap">
                             <strong style="font-size: 14px">{{ p.nickname }}</strong>
+                            @if (p.uid === auth.firebaseUser()?.uid) {
+                              <span class="pg-badge pg-badge-accent" style="padding: 2px 7px; font-size: 10px">TU</span>
+                            }
                             @if (p.draftSeat) {
                               <span class="pg-badge pg-badge-gold">Seat {{ p.draftSeat }}</span>
                             }
                             @if (myMatch.higherSeedUid === p.uid) {
-                              <span class="pg-badge pg-badge-accent">Play / Draw</span>
+                              <span class="pg-badge pg-badge-accent">Play/Draw</span>
                             }
                           </div>
                           @if (p.commanderName) {
@@ -179,7 +227,7 @@ type EventoSubView = 'live' | 'tables' | 'standings' | 'players' | 'hub';
                 } @else {
                   @if (myMatch.status === 'reported_pending') {
                     <div class="pg-badge pg-badge-warning" style="align-self: flex-start">
-                      Proposta inviata — In attesa di conferma Master
+                      Proposta inviata — In attesa conferma Master
                     </div>
                   }
                   <button
@@ -193,100 +241,71 @@ type EventoSubView = 'live' | 'tables' | 'standings' | 'players' | 'hub';
                 }
               </div>
             </div>
-          }
-
-          <!-- ==================== DONE MODE: WINNER PODIUM ==================== -->
-          @if (phaseMode() === 'done' && topStandings().length > 0) {
-            <div class="pg-hero pg-stack">
-              <div class="pg-row" style="gap: 8px">
-                <span class="pg-badge pg-badge-gold">Torneo concluso</span>
-                <span class="pg-muted">{{ ev.title }}</span>
-              </div>
-              <div class="pg-row" style="gap: 12px">
-                @if (topStandings()[0].registration.commander?.imageUrl; as winImg) {
-                  <img class="pg-cmd-thumb" [src]="winImg" [alt]="topStandings()[0].registration.nickname" />
-                } @else {
-                  <span class="pg-avatar" style="width: 46px; height: 46px; background: var(--pg-gold-soft); color: var(--pg-gold-ink)">1°</span>
-                }
-                <div>
-                  <span class="pg-kicker">1° Classificato</span>
-                  <h2 class="pg-display" style="font-size: 22px">{{ topStandings()[0].registration.nickname }}</h2>
-                  <div class="pg-muted">
-                    {{ topStandings()[0].registration.commander?.name || 'Commander' }} ·
-                    {{ topStandings()[0].stats.points }} pt
-                  </div>
-                </div>
-              </div>
-            </div>
-          }
-
-          <!-- ==================== EVENT SUMMARY / SIGNUP CARD ==================== -->
-          @if (phaseMode() === 'pre' || effectiveView() === 'live') {
-            <div class="pg-hero pg-stack">
-              <div class="pg-row-between" style="flex-wrap: wrap; align-items: flex-start">
-                <div>
-                  <div class="pg-row" style="gap: 6px; flex-wrap: wrap; margin-bottom: 6px">
-                    <span class="pg-badge pg-badge-accent">
-                      Bracket 2{{ ev.hasTop8Draft ? ' + Top 8 Draft' : '' }}
-                    </span>
-                    <span class="pg-badge">{{ phaseLabel(ev) }}</span>
-                  </div>
-                  <h1 class="pg-display" style="font-size: 24px">{{ ev.title }}</h1>
-                  <div class="pg-muted" style="margin-top: 4px">
-                    {{ ev.locationMeta.venueName }} · {{ ev.locationMeta.city }}
-                  </div>
-                </div>
-
-                <div class="pg-row" style="gap: 8px">
-                  <div class="pg-card-soft" style="text-align: center; padding: 8px 14px">
-                    <div class="pg-mono" style="font-size: 18px; font-weight: 700">
-                      {{ ev.registeredCount }}{{ ev.maxCapacity ? '/' + ev.maxCapacity : '' }}
-                    </div>
-                    <div class="pg-label" style="font-size: 11px">Iscritti</div>
-                  </div>
-                  <div class="pg-card-soft" style="text-align: center; padding: 8px 14px">
-                    <div class="pg-mono" style="font-size: 18px; font-weight: 700; color: var(--pg-accent)">
-                      {{ ev.checkedInCount }}
-                    </div>
-                    <div class="pg-label" style="font-size: 11px">Presenti</div>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Calcetto Signup / My Commander Block -->
+          } @else {
+            <!-- Registration & My Commander Status Card -->
+            <div class="pg-card pg-stack">
               @if (!auth.isSignedIn()) {
-                <a
-                  class="pg-btn pg-btn-primary pg-btn-block"
-                  [routerLink]="['/tabs/profilo']"
-                  [queryParams]="{ returnUrl: navHistory.currentUrl() }"
-                >
-                  <ion-icon name="log-in-outline" />
-                  <span>Accedi per iscriverti in 1 tap</span>
-                </a>
+                <div class="pg-row-between" style="flex-wrap: wrap">
+                  <div>
+                    <h2 class="pg-display" style="font-size: 18px">Vuoi partecipare?</h2>
+                    <div class="pg-muted">Accedi con Google o Email per iscriverti in 1 tap e scegliere il Comandante.</div>
+                  </div>
+                  <a
+                    class="pg-btn pg-btn-primary"
+                    [routerLink]="['/tabs/profilo']"
+                    [queryParams]="{ returnUrl: navHistory.currentUrl() }"
+                  >
+                    <ion-icon name="log-in-outline" />
+                    <span>Accedi e Iscriviti</span>
+                  </a>
+                </div>
               } @else if (eventsStore.myRegistration(); as myReg) {
-                <div class="pg-card-soft pg-stack" style="gap: 12px">
-                  <div class="pg-row-between" style="flex-wrap: wrap">
-                    <div class="pg-row" style="gap: 8px">
-                      @switch (myReg.status) {
-                        @case ('checked_in') {
-                          <span class="pg-badge pg-badge-success">Check-in confermato</span>
+                <div class="pg-row-between" style="flex-wrap: wrap; gap: 12px">
+                  <div class="pg-row" style="gap: 12px; min-width: 0; flex: 1">
+                    @if (myReg.commander?.imageUrl; as cmdImg) {
+                      <img class="pg-cmd-thumb" [src]="cmdImg" [alt]="myReg.commander?.name || 'Comandante'" />
+                    } @else {
+                      <span class="pg-avatar" style="width: 46px; height: 46px">{{ initialOf(myReg.nickname) }}</span>
+                    }
+                    <div style="min-width: 0">
+                      <div class="pg-row" style="gap: 8px; flex-wrap: wrap">
+                        @switch (myReg.status) {
+                          @case ('checked_in') {
+                            <span class="pg-badge pg-badge-success">Check-in confermato</span>
+                          }
+                          @case ('registered') {
+                            <span class="pg-badge pg-badge-accent">Sei iscritto</span>
+                          }
+                          @case ('waitlisted') {
+                            <span class="pg-badge pg-badge-warning">Lista d'attesa #{{ myReg.waitlistOrder }}</span>
+                          }
+                          @case ('dropped') {
+                            <span class="pg-badge pg-badge-danger">Ritirato</span>
+                          }
                         }
-                        @case ('registered') {
-                          <span class="pg-badge pg-badge-accent">Sei iscritto</span>
+                        <span class="pg-muted" style="font-size: 12px">Quota al banco check-in</span>
+                      </div>
+                      <div style="font-weight: 700; font-size: 16px; margin-top: 4px">
+                        {{ myReg.commander?.name || 'Comandante ancora da scegliere' }}
+                        @if (myReg.partnerCommander) {
+                          <span style="font-weight: 500"> + {{ myReg.partnerCommander.name }}</span>
                         }
-                        @case ('waitlisted') {
-                          <span class="pg-badge pg-badge-warning">Lista d'attesa #{{ myReg.waitlistOrder }}</span>
-                        }
-                        @case ('dropped') {
-                          <span class="pg-badge pg-badge-danger">Ritirato</span>
-                        }
+                      </div>
+                      @if (myReg.commanderLegalityWarning) {
+                        <span class="pg-badge pg-badge-danger" style="margin-top: 4px">{{ myReg.commanderLegalityWarning }}</span>
                       }
-                      <span class="pg-muted" style="font-size: 12px">Quota al banco check-in</span>
                     </div>
+                  </div>
 
+                  <div class="pg-row" style="gap: 8px; flex-wrap: wrap">
+                    @if (!myReg.commanderLocked) {
+                      <button type="button" class="pg-btn pg-btn-sm pg-btn-soft" (click)="openPickerModal()">
+                        {{ myReg.commander ? 'Cambia Comandante' : 'Scegli Comandante' }}
+                      </button>
+                    }
                     @if (myReg.status === 'registered' || myReg.status === 'waitlisted') {
                       <button type="button" class="pg-btn pg-btn-sm pg-btn-danger" (click)="cancelSignup(ev)">
-                        Annulla
+                        Disdici
                       </button>
                     } @else if (myReg.status === 'checked_in' && ev.status === 'swiss_active') {
                       <button type="button" class="pg-btn pg-btn-sm pg-btn-danger" (click)="dropSelf(ev.id, myReg.uid, ev.currentRoundNumber)">
@@ -294,75 +313,18 @@ type EventoSubView = 'live' | 'tables' | 'standings' | 'players' | 'hub';
                       </button>
                     }
                   </div>
-
-                  <div class="pg-divider"></div>
-
-                  <div class="pg-row-between" style="flex-wrap: wrap">
-                    <div class="pg-row" style="gap: 12px; min-width: 0; flex: 1">
-                      @if (myReg.commander?.imageUrl; as cmdImg) {
-                        <img class="pg-cmd-thumb" [src]="cmdImg" [alt]="myReg.commander?.name || 'Comandante'" />
-                      }
-                      <div style="min-width: 0">
-                        <span class="pg-kicker">Il tuo Comandante</span>
-                        <div style="font-weight: 700; font-size: 15px; margin-top: 2px">
-                          {{ myReg.commander?.name || 'Da scegliere' }}
-                        </div>
-                        @if (myReg.partnerCommander) {
-                          <div class="pg-muted" style="font-size: 12px">+ {{ myReg.partnerCommander.name }}</div>
-                        }
-                        @if (myReg.combinedColorIdentity.length > 0) {
-                          <div class="pg-pips" style="margin-top: 4px">
-                            @for (c of myReg.combinedColorIdentity; track c) {
-                              <span class="pg-pip pg-pip-{{ c }}">{{ c }}</span>
-                            }
-                          </div>
-                        }
-                      </div>
-                    </div>
-
-                    @if (!myReg.commanderLocked) {
-                      <button
-                        type="button"
-                        class="pg-btn pg-btn-sm pg-btn-soft"
-                        (click)="openPickerModal()"
-                      >
-                        {{ myReg.commander ? 'Cambia' : 'Scegli Comandante' }}
-                      </button>
-                    } @else {
-                      <span class="pg-badge">Lista bloccata</span>
-                    }
-                  </div>
-
-                  @if (myReg.commanderLegalityWarning) {
-                    <div class="pg-badge pg-badge-danger" style="align-self: flex-start">
-                      {{ myReg.commanderLegalityWarning }}
-                    </div>
-                  }
                 </div>
               } @else {
-                <!-- Not registered yet -->
                 <div class="pg-stack" style="gap: 10px">
-                  @if (pendingCommander(); as pending) {
-                    <div class="pg-card-soft pg-row-between">
-                      <div class="pg-row" style="gap: 10px">
-                        @if (pending.imageUrl) {
-                          <img class="pg-cmd-thumb-sm" [src]="pending.imageUrl" [alt]="pending.name" />
-                        }
-                        <div>
-                          <span class="pg-kicker">Comandante scelto</span>
-                          <div style="font-weight: 600; font-size: 14px">
-                            {{ pending.name }}
-                            @if (pendingPartner(); as pp) {
-                              <span> + {{ pp.name }}</span>
-                            }
-                          </div>
-                        </div>
-                      </div>
-                      <button type="button" class="pg-btn pg-btn-sm pg-btn-ghost" (click)="openPickerModal()">
-                        Modifica
-                      </button>
+                  <div class="pg-row-between" style="flex-wrap: wrap">
+                    <div>
+                      <h2 class="pg-display" style="font-size: 18px">Iscrizione rapida (stile calcetto)</h2>
+                      <div class="pg-muted">Nessun pagamento in app: prenoti il posto ora e paghi al banco.</div>
                     </div>
-                  }
+                    @if (pendingCommander(); as pending) {
+                      <span class="pg-badge pg-badge-accent">{{ pending.name }}</span>
+                    }
+                  </div>
                   <div class="pg-row" style="flex-wrap: wrap">
                     <button type="button" class="pg-btn pg-btn-soft" style="flex: 1; min-width: 170px" (click)="openPickerModal()">
                       <ion-icon name="search-outline" />
@@ -370,7 +332,7 @@ type EventoSubView = 'live' | 'tables' | 'standings' | 'players' | 'hub';
                     </button>
                     <button type="button" class="pg-btn pg-btn-primary" style="flex: 1.4; min-width: 210px" (click)="signupNow(ev)">
                       <ion-icon name="checkmark-circle-outline" />
-                      <span>Ci sono — Iscriviti ora</span>
+                      <span>Ci sono — Iscriviti in 1 tap</span>
                     </button>
                   </div>
                 </div>
@@ -378,128 +340,125 @@ type EventoSubView = 'live' | 'tables' | 'standings' | 'players' | 'hub';
             </div>
           }
 
-          <!-- ==================== PHASE-ADAPTIVE PILL NAVIGATION ==================== -->
-          <div class="pg-pill-bar">
-            @if (phaseMode() === 'live') {
-              <button type="button" class="pg-pill-btn" [class.active]="effectiveView() === 'live'" (click)="setSubView('live')">
-                Il tuo turno
-              </button>
-              <button type="button" class="pg-pill-btn" [class.active]="effectiveView() === 'tables'" (click)="setSubView('tables')">
-                Tutti i tavoli
-              </button>
-              <button type="button" class="pg-pill-btn" [class.active]="effectiveView() === 'standings'" (click)="setSubView('standings')">
-                Classifica
-              </button>
-              <button type="button" class="pg-pill-btn" [class.active]="effectiveView() === 'players'" (click)="setSubView('players')">
-                Chi c'è ({{ ev.registeredCount }})
-              </button>
-              <button type="button" class="pg-pill-btn" [class.active]="effectiveView() === 'hub'" (click)="setSubView('hub')">
-                Info
-              </button>
-            } @else if (phaseMode() === 'pre') {
-              <button type="button" class="pg-pill-btn" [class.active]="effectiveView() === 'players'" (click)="setSubView('players')">
-                Chi c'è ({{ ev.registeredCount }})
-              </button>
-              <button type="button" class="pg-pill-btn" [class.active]="effectiveView() === 'hub'" (click)="setSubView('hub')">
-                Info, Orari &amp; Premi
-              </button>
-              @if (swissMatches().length > 0 || top8BracketMatches().length > 0) {
-                <button type="button" class="pg-pill-btn" [class.active]="effectiveView() === 'tables'" (click)="setSubView('tables')">
-                  Tavoli
+          <!-- ==================== 3. 2-COLUMN OVERVIEW GRID ==================== -->
+          <div class="pg-grid-2">
+            <!-- LEFT PANEL: CHI C'È / TAVOLI / INFO -->
+            <div class="pg-card pg-stack">
+              <div class="pg-pill-bar">
+                <button
+                  type="button"
+                  class="pg-pill-btn"
+                  [class.active]="effectiveLeftTab(ev) === 'players'"
+                  (click)="leftTab.set('players')"
+                >
+                  Chi c'è ({{ eventsStore.registrations().length }})
                 </button>
-              }
-            } @else {
-              <button type="button" class="pg-pill-btn" [class.active]="effectiveView() === 'standings'" (click)="setSubView('standings')">
-                Classifica finale
-              </button>
-              <button type="button" class="pg-pill-btn" [class.active]="effectiveView() === 'tables'" (click)="setSubView('tables')">
-                Tavoli &amp; Top 8
-              </button>
-              <button type="button" class="pg-pill-btn" [class.active]="effectiveView() === 'players'" (click)="setSubView('players')">
-                Partecipanti ({{ ev.registeredCount }})
-              </button>
-              <button type="button" class="pg-pill-btn" [class.active]="effectiveView() === 'hub'" (click)="setSubView('hub')">
-                Info
-              </button>
-            }
-          </div>
-
-          <!-- ==================== VIEW: LIVE EXTRA (TOP 8 DRAFT SEATING) ==================== -->
-          @if (effectiveView() === 'live' && phaseMode() === 'live') {
-            @if (ev.hasTop8Draft && top8DraftSeatingMatch(); as draftTable) {
-              <div class="pg-card pg-stack">
-                <div class="pg-row-between">
-                  <h3 class="pg-display">Tavolo Draft Top 8 ({{ ev.top8DraftSubformat || 'Booster Draft' }})</h3>
-                  <span class="pg-badge pg-badge-gold">Seating casuale</span>
-                </div>
-                <div class="pg-grid-2">
-                  @for (p of draftTable.players; track p.uid) {
-                    <div class="pg-card-soft pg-row-between" style="padding: 8px 12px">
-                      <div>
-                        <span class="pg-mono" style="font-weight: 700; color: var(--pg-accent)">Seat {{ p.draftSeat }}</span>
-                        <strong style="margin-left: 8px">{{ p.nickname }}</strong>
-                      </div>
-                      <span class="pg-mono pg-muted">Seed #{{ p.swissSeed }}</span>
-                    </div>
-                  }
-                </div>
+                <button
+                  type="button"
+                  class="pg-pill-btn"
+                  [class.active]="effectiveLeftTab(ev) === 'tables'"
+                  (click)="leftTab.set('tables')"
+                >
+                  Tavoli ({{ swissMatches().length + top8BracketMatches().length }})
+                </button>
+                <button
+                  type="button"
+                  class="pg-pill-btn"
+                  [class.active]="effectiveLeftTab(ev) === 'hub'"
+                  (click)="leftTab.set('hub')"
+                >
+                  Info &amp; Orari
+                </button>
               </div>
-            }
-          }
 
-          <!-- ==================== VIEW: TUTTI I TAVOLI & TOP 8 ==================== -->
-          @if (effectiveView() === 'tables') {
-            <div class="pg-stack">
-              @if (top8BracketMatches().length > 0) {
-                <div class="pg-card pg-stack">
-                  <h3 class="pg-display">Tabellone Top 8 Draft (Bo3 Cross-Pod)</h3>
-                  <div class="pg-grid-2">
-                    @for (m of top8BracketMatches(); track m.id) {
-                      <div class="pg-card-soft pg-stack" style="gap: 8px">
-                        <div class="pg-row-between">
-                          <span class="pg-badge pg-badge-gold">{{ m.bracketSlot }}</span>
-                          <span class="pg-badge">{{ matchStatusLabel(m.status) }}</span>
-                        </div>
-                        @for (p of m.players; track p.uid) {
-                          <div class="pg-row-between">
-                            <div>
-                              <strong>{{ p.nickname }}</strong>
-                              <span class="pg-muted" style="margin-left: 6px; font-size: 12px">(S{{ p.draftSeat }} · #{{ p.swissSeed }})</span>
-                              @if (m.higherSeedUid === p.uid) {
-                                <span class="pg-badge pg-badge-accent" style="margin-left: 4px">Play/Draw</span>
-                              }
-                            </div>
-                            @if (m.confirmedResult?.winnerUid === p.uid) {
-                              <span class="pg-badge pg-badge-success">Vince</span>
+              @if (effectiveLeftTab(ev) === 'players') {
+                <div class="pg-stack" style="gap: 8px">
+                  @for (r of eventsStore.registrations(); track r.uid) {
+                    <div
+                      class="pg-card-soft pg-row-between"
+                      style="padding: 10px 12px"
+                      [class.pg-row-me]="r.uid === auth.firebaseUser()?.uid"
+                    >
+                      <div class="pg-row" style="gap: 10px; min-width: 0">
+                        @if (r.commander?.imageUrl; as img) {
+                          <img class="pg-cmd-thumb-sm" [src]="img" [alt]="r.commander?.name || r.nickname" />
+                        } @else {
+                          <span class="pg-avatar">{{ initialOf(r.nickname) }}</span>
+                        }
+                        <div style="min-width: 0">
+                          <div class="pg-row" style="gap: 6px">
+                            <strong style="font-size: 14px">{{ r.nickname }}</strong>
+                            @if (r.uid === auth.firebaseUser()?.uid) {
+                              <span class="pg-badge pg-badge-accent" style="padding: 1px 6px; font-size: 10px">TU</span>
                             }
                           </div>
-                        }
+                          <div class="pg-muted" style="font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">
+                            {{ r.commander?.name || 'Comandante da dichiarare' }}
+                          </div>
+                        </div>
                       </div>
-                    }
-                  </div>
+                      @switch (r.status) {
+                        @case ('checked_in') {
+                          <span class="pg-badge pg-badge-success">Presente</span>
+                        }
+                        @case ('registered') {
+                          <span class="pg-badge">Iscritto</span>
+                        }
+                        @case ('waitlisted') {
+                          <span class="pg-badge pg-badge-warning">Wait #{{ r.waitlistOrder }}</span>
+                        }
+                        @case ('dropped') {
+                          <span class="pg-badge pg-badge-danger">Ritirato</span>
+                        }
+                      }
+                    </div>
+                  } @empty {
+                    <div class="pg-muted">Nessun iscritto ancora. Rompi il ghiaccio!</div>
+                  }
                 </div>
-              }
-
-              <div class="pg-card pg-stack">
-                <div class="pg-row-between">
-                  <h3 class="pg-display">Tavoli Svizzera Commander</h3>
-                  <span class="pg-mono pg-muted">{{ eventsStore.timerFormatted() }}</span>
-                </div>
-                <div class="pg-grid-2">
-                  @for (m of swissMatches(); track m.id) {
-                    <div class="pg-card-soft pg-stack" style="gap: 8px">
+              } @else if (effectiveLeftTab(ev) === 'tables') {
+                <div class="pg-stack" style="gap: 10px">
+                  @if (ev.hasTop8Draft && top8DraftSeatingMatch(); as draftTable) {
+                    <div class="pg-card-soft pg-stack" style="gap: 8px; border-color: var(--pg-gold)">
                       <div class="pg-row-between">
-                        <strong class="pg-mono">Tavolo {{ m.tableNumber }} · Turno {{ m.roundNumber }}</strong>
+                        <strong class="pg-display">Draft Top 8</strong>
+                        <span class="pg-badge pg-badge-gold">Seating casuale</span>
+                      </div>
+                      @for (p of draftTable.players; track p.uid) {
+                        <div class="pg-row-between" style="font-size: 13px">
+                          <span><strong class="pg-mono" style="color: var(--pg-gold)">Seat {{ p.draftSeat }}</strong> · {{ p.nickname }}</span>
+                          <span class="pg-mono pg-muted">Seed #{{ p.swissSeed }}</span>
+                        </div>
+                      }
+                    </div>
+                  }
+
+                  @for (m of top8BracketMatches(); track m.id) {
+                    <div class="pg-card-soft pg-stack" style="gap: 6px; border-color: var(--pg-gold)">
+                      <div class="pg-row-between">
+                        <span class="pg-badge pg-badge-gold">{{ m.bracketSlot }}</span>
                         <span class="pg-badge">{{ matchStatusLabel(m.status) }}</span>
                       </div>
                       @for (p of m.players; track p.uid) {
                         <div class="pg-row-between" style="font-size: 13px">
-                          <div style="min-width: 0">
-                            <span style="font-weight: 500">{{ p.nickname }}</span>
-                            @if (p.commanderName) {
-                              <span class="pg-muted"> · {{ p.commanderName }}</span>
-                            }
-                          </div>
+                          <strong>{{ p.nickname }}</strong>
+                          @if (m.confirmedResult?.winnerUid === p.uid) {
+                            <span class="pg-badge pg-badge-success">Vince</span>
+                          }
+                        </div>
+                      }
+                    </div>
+                  }
+
+                  @for (m of swissMatches(); track m.id) {
+                    <div class="pg-card-soft pg-stack" style="gap: 6px">
+                      <div class="pg-row-between">
+                        <strong class="pg-mono" style="font-size: 13px">Tavolo {{ m.tableNumber }} · Turno {{ m.roundNumber }}</strong>
+                        <span class="pg-badge">{{ matchStatusLabel(m.status) }}</span>
+                      </div>
+                      @for (p of m.players; track p.uid) {
+                        <div class="pg-row-between" style="font-size: 13px">
+                          <span>{{ p.nickname }}</span>
                           @if (m.confirmedResult?.winnerUid === p.uid) {
                             <span class="pg-badge pg-badge-success">+5 pt</span>
                           } @else if (m.confirmedResult?.outcomeType === 'draw') {
@@ -509,34 +468,76 @@ type EventoSubView = 'live' | 'tables' | 'standings' | 'players' | 'hub';
                       }
                     </div>
                   } @empty {
-                    <div class="pg-muted">I tavoli verranno pubblicati all'avvio del Turno 1.</div>
+                    @if (top8BracketMatches().length === 0) {
+                      <div class="pg-muted">I tavoli verranno pubblicati all'avvio del Turno 1.</div>
+                    }
                   }
                 </div>
-              </div>
+              } @else {
+                <div class="pg-stack" style="gap: 12px">
+                  <div>
+                    <span class="pg-kicker">Orari</span>
+                    <div style="white-space: pre-line; font-size: 13.5px; margin-top: 3px">{{ ev.hubInfo.scheduleMarkdown }}</div>
+                  </div>
+                  <div class="pg-divider"></div>
+                  <div>
+                    <span class="pg-kicker">Dove &amp; Mappa</span>
+                    <div style="font-weight: 600; margin-top: 3px">{{ ev.locationMeta.venueName }}</div>
+                    <div class="pg-muted">{{ ev.locationMeta.address }} · {{ ev.locationMeta.city }}</div>
+                    @if (ev.locationMeta.mapsUrl) {
+                      <a class="pg-btn pg-btn-sm pg-btn-soft" style="margin-top: 8px" [href]="ev.locationMeta.mapsUrl" target="_blank" rel="noopener">
+                        <ion-icon name="location-outline" /> Apri in Google Maps
+                      </a>
+                    }
+                  </div>
+                  <div class="pg-divider"></div>
+                  <div>
+                    <span class="pg-kicker">Premi, Cibo &amp; Proxy</span>
+                    <div style="white-space: pre-line; font-size: 13.5px; margin-top: 3px">{{ ev.hubInfo.prizesMarkdown }}</div>
+                    @if (ev.hubInfo.foodDrinksMarkdown) {
+                      <div class="pg-muted" style="white-space: pre-line; margin-top: 6px">{{ ev.hubInfo.foodDrinksMarkdown }}</div>
+                    }
+                    <div class="pg-badge" style="margin-top: 8px">
+                      Proxy:
+                      {{
+                        ev.proxyPolicy === 'free_color_print'
+                          ? 'Libere (Stampe a colori)'
+                          : ev.proxyPolicy === 'capped'
+                            ? 'Max ' + (ev.proxyCap ?? 10)
+                            : 'Non ammesse'
+                      }}
+                    </div>
+                  </div>
+                </div>
+              }
             </div>
-          }
 
-          <!-- ==================== VIEW: CLASSIFICA ==================== -->
-          @if (effectiveView() === 'standings') {
+            <!-- RIGHT PANEL: CLASSIFICA LIVE TOP 8 -->
             <div class="pg-card pg-stack">
               <div class="pg-row-between">
-                <h3 class="pg-display">Classifica Live</h3>
+                <div>
+                  <h2 class="pg-display" style="font-size: 18px">Classifica Live</h2>
+                  <div class="pg-muted" style="font-size: 12px">
+                    {{ ev.hasTop8Draft ? 'I primi 8 accedono al Top 8 Draft' : 'Punteggio Svizzera Commander' }}
+                  </div>
+                </div>
                 @if (ev.hasTop8Draft) {
-                  <span class="pg-badge pg-badge-gold">Cut Top 8 Draft</span>
+                  <span class="pg-badge pg-badge-gold">Top 8 Cut</span>
                 }
               </div>
+
               @if (eventsStore.standings().hasUnresolvedEighthPlaceTie) {
                 <div class="pg-badge pg-badge-warning">
                   Parità sull'8° posto: in attesa di spareggio Master.
                 </div>
               }
+
               <div class="pg-table-wrap">
                 <table class="pg-table">
                   <thead>
                     <tr>
                       <th>#</th>
                       <th>Giocatore</th>
-                      <th>Comandante</th>
                       <th>Pt</th>
                       <th>OMW%</th>
                       <th>W-D-L</th>
@@ -544,135 +545,45 @@ type EventoSubView = 'live' | 'tables' | 'standings' | 'players' | 'hub';
                   </thead>
                   <tbody>
                     @for (row of eventsStore.standings().ranked; track row.uid) {
-                      <tr [class.pg-cut-line]="ev.hasTop8Draft && row.rank === 8">
-                        <td class="pg-mono" style="font-weight: 700">{{ row.rank }}</td>
-                        <td>
-                          <strong>{{ row.registration.nickname }}</strong>
-                          @for (b of row.registration.specialBadges; track b) {
-                            <span class="pg-badge pg-badge-gold" style="margin-left: 4px">{{ b }}</span>
+                      <tr
+                        [class.pg-cut-line]="ev.hasTop8Draft && row.rank === 8"
+                        [class.pg-row-me]="row.uid === auth.firebaseUser()?.uid"
+                      >
+                        <td class="pg-mono" style="font-weight: 700">
+                          @if (ev.hasTop8Draft && row.rank <= 8) {
+                            <span class="pg-badge pg-badge-gold" style="padding: 2px 7px">{{ row.rank }}</span>
+                          } @else {
+                            {{ row.rank }}
                           }
                         </td>
-                        <td class="pg-muted">{{ row.registration.commander?.name || '—' }}</td>
+                        <td>
+                          <div class="pg-row" style="gap: 6px">
+                            <strong>{{ row.registration.nickname }}</strong>
+                            @if (row.uid === auth.firebaseUser()?.uid) {
+                              <span class="pg-badge pg-badge-accent" style="padding: 1px 6px; font-size: 10px">TU</span>
+                            }
+                          </div>
+                          @if (row.registration.commander?.name) {
+                            <div class="pg-muted" style="font-size: 11.5px">{{ row.registration.commander?.name }}</div>
+                          }
+                        </td>
                         <td class="pg-mono" style="font-weight: 700">{{ row.stats.points }}</td>
-                        <td class="pg-mono">{{ (row.stats.omwPercent * 100).toFixed(1) }}%</td>
+                        <td class="pg-mono">{{ (row.stats.omwPercent * 100).toFixed(0) }}%</td>
                         <td class="pg-mono">{{ row.stats.wins }}-{{ row.stats.draws }}-{{ row.stats.losses }}</td>
                       </tr>
                     } @empty {
                       <tr>
-                        <td colspan="6" class="pg-muted">La classifica sarà disponibile al termine del Turno 1.</td>
+                        <td colspan="5" class="pg-muted">
+                          La classifica si aggiornerà in diretta alla chiusura dei tavoli del Turno 1.
+                        </td>
                       </tr>
                     }
                   </tbody>
                 </table>
               </div>
             </div>
-          }
+          </div>
 
-          <!-- ==================== VIEW: CHI C'È ==================== -->
-          @if (effectiveView() === 'players') {
-            <div class="pg-card pg-stack">
-              <div class="pg-row-between">
-                <h3 class="pg-display">Chi c'è ({{ eventsStore.registrations().length }})</h3>
-                <span class="pg-muted" style="font-size: 12px">{{ ev.checkedInCount }} presenti confermati</span>
-              </div>
-              <div class="pg-stack" style="gap: 8px">
-                @for (r of eventsStore.registrations(); track r.uid) {
-                  <div class="pg-card-soft pg-row-between" style="padding: 10px 12px">
-                    <div class="pg-row" style="gap: 10px; min-width: 0">
-                      @if (r.commander?.imageUrl; as img) {
-                        <img class="pg-cmd-thumb-sm" [src]="img" [alt]="r.commander?.name || r.nickname" />
-                      } @else {
-                        <span class="pg-avatar">{{ initialOf(r.nickname) }}</span>
-                      }
-                      <div style="min-width: 0">
-                        <div class="pg-row" style="gap: 6px">
-                          <strong style="font-size: 14px">{{ r.nickname }}</strong>
-                          <div class="pg-pips">
-                            @for (c of r.combinedColorIdentity; track c) {
-                              <span class="pg-pip pg-pip-{{ c }}">{{ c }}</span>
-                            }
-                          </div>
-                        </div>
-                        <div class="pg-muted" style="font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">
-                          {{ r.commander?.name || 'Comandante da dichiarare' }}
-                          @if (r.partnerCommander) {
-                            <span> + {{ r.partnerCommander.name }}</span>
-                          }
-                        </div>
-                      </div>
-                    </div>
-                    @switch (r.status) {
-                      @case ('checked_in') {
-                        <span class="pg-badge pg-badge-success">Presente</span>
-                      }
-                      @case ('registered') {
-                        <span class="pg-badge">Iscritto</span>
-                      }
-                      @case ('waitlisted') {
-                        <span class="pg-badge pg-badge-warning">Waitlist #{{ r.waitlistOrder }}</span>
-                      }
-                      @case ('dropped') {
-                        <span class="pg-badge pg-badge-danger">Ritirato</span>
-                      }
-                    }
-                  </div>
-                } @empty {
-                  <div class="pg-muted">Nessun iscritto ancora. Rompi il ghiaccio!</div>
-                }
-              </div>
-            </div>
-          }
-
-          <!-- ==================== VIEW: INFO & BANCHINA ==================== -->
-          @if (effectiveView() === 'hub') {
-            <div class="pg-grid-2">
-              <div class="pg-card pg-stack">
-                <span class="pg-kicker">Orari Evento</span>
-                <div style="white-space: pre-line; font-size: 14px; line-height: 1.5">
-                  {{ ev.hubInfo.scheduleMarkdown }}
-                </div>
-              </div>
-              <div class="pg-card pg-stack">
-                <span class="pg-kicker">Location &amp; Mappa</span>
-                <strong>{{ ev.locationMeta.venueName }}</strong>
-                <div class="pg-muted">{{ ev.locationMeta.address }} · {{ ev.locationMeta.city }}</div>
-                @if (ev.locationMeta.mapsUrl) {
-                  <a class="pg-btn pg-btn-sm pg-btn-soft" [href]="ev.locationMeta.mapsUrl" target="_blank" rel="noopener">
-                    <ion-icon name="location-outline" /> Apri in Google Maps
-                  </a>
-                }
-              </div>
-              <div class="pg-card pg-stack">
-                <span class="pg-kicker">Cibo &amp; Bevande</span>
-                <div style="white-space: pre-line; font-size: 14px; line-height: 1.5">
-                  {{ ev.hubInfo.foodDrinksMarkdown || 'Info disponibili in sala.' }}
-                </div>
-              </div>
-              <div class="pg-card pg-stack">
-                <span class="pg-kicker">Premi, Musica &amp; Proxy</span>
-                <div style="white-space: pre-line; font-size: 14px; line-height: 1.5">
-                  {{ ev.hubInfo.prizesMarkdown }}
-                </div>
-                <span class="pg-badge" style="align-self: flex-start">
-                  Proxy:
-                  {{
-                    ev.proxyPolicy === 'free_color_print'
-                      ? 'Libere (Stampe a colori leggibili)'
-                      : ev.proxyPolicy === 'capped'
-                        ? 'Tetto max ' + (ev.proxyCap ?? 10)
-                        : 'Non ammesse (Solo originali WPN)'
-                  }}
-                </span>
-                @if (ev.hubInfo.musicUrl) {
-                  <a class="pg-btn pg-btn-sm pg-btn-ghost" [href]="ev.hubInfo.musicUrl" target="_blank" rel="noopener">
-                    {{ ev.hubInfo.musicLabel || 'Playlist Evento' }}
-                  </a>
-                }
-              </div>
-            </div>
-          }
-
-          <!-- Shared Modals -->
           <app-commander-picker-modal
             [isOpen]="pickerOpen()"
             [currentCommander]="eventsStore.myRegistration()?.commander ?? pendingCommander()"
@@ -702,24 +613,7 @@ export class EventoPage {
 
   private readonly queryParams = toSignal(this.route.queryParamMap);
 
-  readonly phaseMode = computed<'pre' | 'live' | 'done'>(() => {
-    const st = this.eventsStore.activeEvent()?.status;
-    if (st === 'swiss_active' || st === 'top8_draft_seating' || st === 'top8_active') return 'live';
-    if (st === 'completed' || st === 'cancelled') return 'done';
-    return 'pre';
-  });
-
-  readonly effectiveView = computed<EventoSubView>(() => {
-    const raw = this.queryParams()?.get('view');
-    if (raw === 'live' || raw === 'tables' || raw === 'standings' || raw === 'players' || raw === 'hub') {
-      return raw;
-    }
-    const mode = this.phaseMode();
-    if (mode === 'live') return 'live';
-    if (mode === 'done') return 'standings';
-    return 'players';
-  });
-
+  readonly leftTab = signal<LeftPanelTab | null>(null);
   readonly pickerOpen = computed<boolean>(() => this.queryParams()?.get('picker') === '1');
   readonly reportModalMatch = signal<MatchDoc | null>(null);
   readonly pendingCommander = signal<CommanderSelection | null>(null);
@@ -735,8 +629,6 @@ export class EventoPage {
     }
     return map;
   });
-
-  readonly topStandings = computed(() => this.eventsStore.standings().ranked);
 
   readonly swissMatches = computed(() =>
     this.eventsStore
@@ -769,16 +661,45 @@ export class EventoPage {
     });
   }
 
-  initialOf(name: string): string {
-    return (name || '?').trim().charAt(0).toUpperCase();
+  effectiveLeftTab(ev: EventDoc): LeftPanelTab {
+    const chosen = this.leftTab();
+    if (chosen) return chosen;
+    return this.isLivePhase(ev) ? 'tables' : 'players';
   }
 
-  phaseLabel(ev: EventDoc): string {
+  isLivePhase(ev: EventDoc): boolean {
+    return (
+      ev.status === 'swiss_active' ||
+      ev.status === 'top8_draft_seating' ||
+      ev.status === 'top8_active'
+    );
+  }
+
+  stageIndex(ev: EventDoc): number {
+    switch (ev.status) {
+      case 'draft':
+      case 'registration_open':
+        return 1;
+      case 'check_in':
+        return 2;
+      case 'swiss_active':
+        return 3;
+      case 'top8_draft_seating':
+      case 'top8_active':
+        return 4;
+      case 'completed':
+        return 5;
+      default:
+        return 1;
+    }
+  }
+
+  phaseSummary(ev: EventDoc): string {
     switch (ev.status) {
       case 'registration_open':
         return 'Iscrizioni aperte';
       case 'check_in':
-        return 'Check-in al banco';
+        return 'Check-in in corso';
       case 'swiss_active':
         return `Turno ${ev.currentRoundNumber} di ${ev.plannedSwissRounds}`;
       case 'top8_draft_seating':
@@ -786,7 +707,7 @@ export class EventoPage {
       case 'top8_active':
         return 'Top 8 Eliminazione';
       case 'completed':
-        return 'Concluso';
+        return 'Torneo concluso';
       default:
         return 'In preparazione';
     }
@@ -798,12 +719,8 @@ export class EventoPage {
     return 'In corso';
   }
 
-  setSubView(view: EventoSubView): void {
-    void this.router.navigate([], {
-      relativeTo: this.route,
-      queryParams: { view },
-      queryParamsHandling: 'merge',
-    });
+  initialOf(name: string): string {
+    return (name || '?').trim().charAt(0).toUpperCase();
   }
 
   openPickerModal(): void {

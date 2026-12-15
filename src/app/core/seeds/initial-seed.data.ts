@@ -12,12 +12,12 @@ import {
 } from '../models/firestore.models';
 
 export const THEME_PRESETS: ThemePreset[] = [
-  { id: 'club-ocean', name: 'Oceano Club', hex: '#0F4C75', contrastTextHex: '#FFFFFF' },
-  { id: 'sky-night', name: 'Azzurro Sala', hex: '#0284C7', contrastTextHex: '#FFFFFF' },
-  { id: 'editorial-ink', name: 'Blu Circolo', hex: '#1B4965', contrastTextHex: '#FFFFFF' },
-  { id: 'club-emerald', name: 'Verde Tavolo', hex: '#0F766E', contrastTextHex: '#FFFFFF' },
-  { id: 'warm-brass', name: 'Ottone Caldo', hex: '#9A6B2F', contrastTextHex: '#FFFFFF' },
-  { id: 'crimson-bordeaux', name: 'Bordeaux GP', hex: '#881337', contrastTextHex: '#FFFFFF' },
+  { id: 'pelagic-sky', name: 'Azzurro Oceano', hex: '#2196F3', contrastTextHex: '#FFFFFF' },
+  { id: 'trophy-gold', name: 'Oro Trofeo', hex: '#E2B04A', contrastTextHex: '#08111E' },
+  { id: 'royal-cobalt', name: 'Blu Cobalto', hex: '#0B5CAD', contrastTextHex: '#FFFFFF' },
+  { id: 'emerald-table', name: 'Verde Tavolo', hex: '#10B981', contrastTextHex: '#06281E' },
+  { id: 'teal-circolo', name: 'Ottanio Circolo', hex: '#123C52', contrastTextHex: '#FFFFFF' },
+  { id: 'amber-flare', name: 'Ambra Calda', hex: '#D97706', contrastTextHex: '#FFFFFF' },
 ];
 
 export const DEFAULT_APP_CONFIG: AppConfigDoc = {
@@ -29,11 +29,11 @@ export const DEFAULT_APP_CONFIG: AppConfigDoc = {
 };
 
 export const DEFAULT_THEME_CONFIG: ThemeConfigDoc = {
-  schemaVersion: 3,
-  visualStyle: 'club_sport',
-  defaultMode: 'light',
-  accentColorHex: '#0F4C75',
-  accentPresetName: 'Oceano Club',
+  schemaVersion: 4,
+  visualStyle: 'pub_dark',
+  defaultMode: 'dark',
+  accentColorHex: '#2196F3',
+  accentPresetName: 'Azzurro Oceano',
   presets: THEME_PRESETS,
 };
 

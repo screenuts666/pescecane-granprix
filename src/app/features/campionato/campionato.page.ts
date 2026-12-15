@@ -3,7 +3,6 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import {
-  IonButtons,
   IonContent,
   IonHeader,
   IonIcon,
@@ -17,7 +16,6 @@ import { ChampionshipLedgerDoc } from '../../core/models/firestore.models';
 import { AuthStore } from '../../core/services/auth.store';
 import { ConfigStore } from '../../core/services/config.store';
 import { VenuesUsersService } from '../../core/services/venues-users.service';
-import { BackButtonComponent } from '../../shared/back-button.component';
 import { BrandMarkComponent } from '../../shared/brand-mark.component';
 import { ScrollMemoryDirective } from '../../shared/scroll-memory.directive';
 
@@ -29,19 +27,14 @@ import { ScrollMemoryDirective } from '../../shared/scroll-memory.directive';
     IonHeader,
     IonToolbar,
     IonTitle,
-    IonButtons,
     IonContent,
     IonIcon,
     BrandMarkComponent,
-    BackButtonComponent,
     ScrollMemoryDirective,
   ],
   template: `
-    <ion-header>
+    <ion-header class="pg-mobile-page-header">
       <ion-toolbar>
-        <ion-buttons slot="start">
-          <app-back-button />
-        </ion-buttons>
         <ion-title>
           <app-brand-mark [size]="24" label="Campionato" />
         </ion-title>

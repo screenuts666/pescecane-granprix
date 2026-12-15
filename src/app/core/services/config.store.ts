@@ -15,7 +15,7 @@ import {
   DEFAULT_THEME_CONFIG,
 } from '../seeds/initial-seed.data';
 
-const LOCAL_STYLE_KEY = 'pescecane_local_style_v3';
+const LOCAL_STYLE_KEY = 'pescecane_local_style_v4';
 
 export interface VisualStyleMeta {
   id: VisualStyleId;
@@ -30,34 +30,34 @@ export interface VisualStyleMeta {
 
 export const VISUAL_STYLES: VisualStyleMeta[] = [
   {
-    id: 'club_sport',
-    label: 'Sport & Club Moderna',
-    subtitle: 'Sfondo chiaro arioso, card morbide, focus su leggibilità e rapidità al tavolo.',
-    mode: 'light',
-    defaultAccentHex: '#0F4C75',
-    swatchBg: '#F4F6FA',
-    swatchSurface: '#FFFFFF',
-    swatchAccent: '#0F4C75',
+    id: 'pub_dark',
+    label: 'Abisso Pelagico (Default)',
+    subtitle: 'Blu notte profondo come il panno del trofeo, azzurro oceano e oro caldo.',
+    mode: 'dark',
+    defaultAccentHex: '#2196F3',
+    swatchBg: '#08111E',
+    swatchSurface: '#101D2F',
+    swatchAccent: '#E2B04A',
   },
   {
-    id: 'pub_dark',
-    label: 'Dark Elegante da Sala',
-    subtitle: 'Blu-ardesia notturno riposante per serate in locale, zero effetti neon.',
-    mode: 'dark',
-    defaultAccentHex: '#38BDF8',
-    swatchBg: '#0D1520',
-    swatchSurface: '#152130',
-    swatchAccent: '#38BDF8',
+    id: 'club_sport',
+    label: 'Club Marino (Chiaro)',
+    subtitle: 'Sfondo ghiaccio nitido, card bianche staccate bene e blu cobalto vivo.',
+    mode: 'light',
+    defaultAccentHex: '#0B5CAD',
+    swatchBg: '#E9EFF7',
+    swatchSurface: '#FFFFFF',
+    swatchAccent: '#0B5CAD',
   },
   {
     id: 'editorial_warm',
-    label: 'Circolo Editoriale Caldo',
-    subtitle: 'Carta avorio calda, inchiostro profondo e richiami ottone discreti.',
+    label: 'Circolo Avorio (Caldo)',
+    subtitle: 'Carta avorio calda, inchiostro profondo e dettagli in bronzo/oro.',
     mode: 'light',
-    defaultAccentHex: '#1B4965',
-    swatchBg: '#F6F1E7',
-    swatchSurface: '#FFFDF9',
-    swatchAccent: '#9A6B2F',
+    defaultAccentHex: '#123C52',
+    swatchBg: '#F3EDE2',
+    swatchSurface: '#FFFDF8',
+    swatchAccent: '#A66D23',
   },
 ];
 
@@ -68,7 +68,7 @@ function computeContrastColor(hex: string): string {
   const g = parseInt(clean.slice(2, 4), 16);
   const b = parseInt(clean.slice(4, 6), 16);
   const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-  return luminance > 0.62 ? '#0F172A' : '#FFFFFF';
+  return luminance > 0.62 ? '#08111E' : '#FFFFFF';
 }
 
 function isValidStyleId(val: unknown): val is VisualStyleId {
@@ -99,7 +99,7 @@ export class ConfigStore {
     if (local) return local;
     const remote = this.themeConfig().visualStyle;
     if (isValidStyleId(remote)) return remote;
-    return this.themeConfig().defaultMode === 'dark' ? 'pub_dark' : 'club_sport';
+    return this.themeConfig().defaultMode === 'light' ? 'club_sport' : 'pub_dark';
   });
 
   readonly activeMode = computed<'dark' | 'light'>(() =>
@@ -107,17 +107,23 @@ export class ConfigStore {
   );
 
   readonly activeStyleLabel = computed<string>(
-    () => VISUAL_STYLES.find((s) => s.id === this.activeStyle())?.label ?? 'Sport & Club Moderna',
+    () => VISUAL_STYLES.find((s) => s.id === this.activeStyle())?.label ?? 'Abisso Pelagico',
   );
 
   readonly activeAccentHex = computed<string>(() => {
     if (this.previewAccentHex()) return this.previewAccentHex()!;
     const remoteAccent = this.themeConfig().accentColorHex;
-    // In pub_dark, keep high contrast if remote accent was dark petrol
-    if (this.activeStyle() === 'pub_dark' && (!remoteAccent || remoteAccent === '#0F4C75' || remoteAccent === '#0B3954')) {
-      return '#0EA5E9';
+    const style = this.activeStyle();
+    if (style === 'pub_dark' && (!remoteAccent || remoteAccent === '#0F4C75' || remoteAccent === '#0B3954' || remoteAccent === '#123C52')) {
+      return '#2196F3';
     }
-    return remoteAccent || '#0F4C75';
+    if (style === 'club_sport' && (!remoteAccent || remoteAccent === '#0F4C75' || remoteAccent === '#2196F3')) {
+      return '#0B5CAD';
+    }
+    if (style === 'editorial_warm' && (!remoteAccent || remoteAccent === '#2196F3' || remoteAccent === '#0B5CAD')) {
+      return '#123C52';
+    }
+    return remoteAccent || '#2196F3';
   });
 
   readonly activeAccentContrast = computed<string>(() =>
@@ -204,7 +210,7 @@ export class ConfigStore {
     const mode: 'dark' | 'light' = visualStyle === 'pub_dark' ? 'dark' : 'light';
     const next: ThemeConfigDoc = {
       ...this.themeConfig(),
-      schemaVersion: 3,
+      schemaVersion: 4,
       visualStyle,
       defaultMode: mode,
       accentColorHex,
@@ -258,7 +264,7 @@ export class ConfigStore {
       (snap) => {
         if (snap.exists()) {
           const data = snap.data() as ThemeConfigDoc;
-          if (!data.schemaVersion || data.schemaVersion < 3 || data.accentColorHex === '#E63946') {
+          if (!data.schemaVersion || data.schemaVersion < 4 || data.accentColorHex === '#E63946') {
             this.themeConfig.set(DEFAULT_THEME_CONFIG);
           } else {
             this.themeConfig.set(data);

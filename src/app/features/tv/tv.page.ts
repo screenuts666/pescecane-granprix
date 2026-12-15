@@ -32,7 +32,7 @@ import { BrandMarkComponent } from '../../shared/brand-mark.component';
     <ion-header>
       <ion-toolbar>
         <ion-buttons slot="start">
-          <app-back-button />
+          <app-back-button [alwaysShow]="true" />
         </ion-buttons>
         <div class="tv-brand-slot">
           <app-brand-mark [size]="24" [label]="event()?.title ?? 'Maxischermo Sala'" />

@@ -57,6 +57,11 @@ export const routes: Routes = [
       import('./features/backoffice/backoffice.page').then((m) => m.BackofficePage),
   },
   {
+    path: 'plancia',
+    redirectTo: 'backoffice',
+    pathMatch: 'full',
+  },
+  {
     path: 'tv',
     loadComponent: () => import('./features/tv/tv.page').then((m) => m.TvPage),
   },

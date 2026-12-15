@@ -3,7 +3,6 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import {
-  IonButtons,
   IonContent,
   IonHeader,
   IonIcon,
@@ -14,7 +13,6 @@ import { BanCardStatus, BanlistCardDoc } from '../../core/models/firestore.model
 import { BanlistStore } from '../../core/services/banlist.store';
 import { ConfigStore } from '../../core/services/config.store';
 import { ScryfallCardSummary, ScryfallService } from '../../core/services/scryfall.service';
-import { BackButtonComponent } from '../../shared/back-button.component';
 import { BrandMarkComponent } from '../../shared/brand-mark.component';
 import { ScrollMemoryDirective } from '../../shared/scroll-memory.directive';
 
@@ -37,21 +35,16 @@ interface InstantCheckResult {
     IonHeader,
     IonToolbar,
     IonTitle,
-    IonButtons,
     IonContent,
     IonIcon,
     BrandMarkComponent,
-    BackButtonComponent,
     ScrollMemoryDirective,
   ],
   template: `
-    <ion-header>
+    <ion-header class="pg-mobile-page-header">
       <ion-toolbar>
-        <ion-buttons slot="start">
-          <app-back-button />
-        </ion-buttons>
         <ion-title>
-          <app-brand-mark [size]="24" label="Regole & Banlist" />
+          <app-brand-mark [size]="24" label="Regole & Carte" />
         </ion-title>
       </ion-toolbar>
     </ion-header>

@@ -14,7 +14,6 @@ import { EventDoc, MatchDoc, MatchOutcome } from '../../core/models/firestore.mo
 import { AuthStore } from '../../core/services/auth.store';
 import { EventsStore } from '../../core/services/events.store';
 import { NavigationHistoryService } from '../../core/services/navigation-history.service';
-import { BackButtonComponent } from '../../shared/back-button.component';
 import { BrandMarkComponent } from '../../shared/brand-mark.component';
 import { ReportResultModalComponent } from '../../shared/report-result-modal.component';
 import { ScrollMemoryDirective } from '../../shared/scroll-memory.directive';
@@ -32,24 +31,20 @@ import { ScrollMemoryDirective } from '../../shared/scroll-memory.directive';
     IonContent,
     IonIcon,
     BrandMarkComponent,
-    BackButtonComponent,
     ReportResultModalComponent,
     ScrollMemoryDirective,
   ],
   template: `
-    <ion-header>
+    <ion-header class="pg-mobile-page-header">
       <ion-toolbar>
-        <ion-buttons slot="start">
-          <app-back-button />
-        </ion-buttons>
         <ion-title>
           <app-brand-mark [size]="24" label="Limited & Draft" />
         </ion-title>
         <ion-buttons slot="end">
           @if (auth.isAnyMaster()) {
-            <a class="pg-btn pg-btn-soft pg-btn-sm" routerLink="/backoffice">
+            <a class="pg-btn pg-btn-sm pg-btn-gold" routerLink="/backoffice">
               <ion-icon name="settings-outline" />
-              <span>Regia</span>
+              <span>Plancia</span>
             </a>
           }
         </ion-buttons>

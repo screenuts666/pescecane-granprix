@@ -3,7 +3,6 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
-  IonButtons,
   IonContent,
   IonHeader,
   IonIcon,
@@ -14,7 +13,6 @@ import { forceHardRefreshPwa } from '../../app';
 import { AuthStore } from '../../core/services/auth.store';
 import { ConfigStore, VISUAL_STYLES } from '../../core/services/config.store';
 import { NavigationHistoryService } from '../../core/services/navigation-history.service';
-import { BackButtonComponent } from '../../shared/back-button.component';
 import { BrandMarkComponent } from '../../shared/brand-mark.component';
 import { ScrollMemoryDirective } from '../../shared/scroll-memory.directive';
 
@@ -27,19 +25,14 @@ import { ScrollMemoryDirective } from '../../shared/scroll-memory.directive';
     IonHeader,
     IonToolbar,
     IonTitle,
-    IonButtons,
     IonContent,
     IonIcon,
-    BackButtonComponent,
     BrandMarkComponent,
     ScrollMemoryDirective,
   ],
   template: `
-    <ion-header>
+    <ion-header class="pg-mobile-page-header">
       <ion-toolbar>
-        <ion-buttons slot="start">
-          <app-back-button />
-        </ion-buttons>
         <ion-title>
           <app-brand-mark [size]="24" label="Profilo" />
         </ion-title>
@@ -144,9 +137,9 @@ import { ScrollMemoryDirective } from '../../shared/scroll-memory.directive';
             </div>
 
             @if (auth.isAnyMaster()) {
-              <a class="pg-btn pg-btn-primary pg-btn-block" routerLink="/backoffice">
+              <a class="pg-btn pg-btn-gold pg-btn-block" routerLink="/backoffice">
                 <ion-icon name="settings-outline" />
-                <span>Apri Regia &amp; Pannello di Controllo</span>
+                <span>Apri Plancia Master</span>
               </a>
             }
 
